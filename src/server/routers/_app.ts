@@ -1,0 +1,14 @@
+import { router } from "../trpc";
+import { exampleRouter } from "./example";
+
+/**
+ * 主路由器
+ * 在这里合并所有子路由
+ */
+export const appRouter = router({
+  example: exampleRouter,
+  // 在这里添加更多路由
+});
+
+// 导出类型定义供客户端使用
+export type AppRouter = typeof appRouter;
