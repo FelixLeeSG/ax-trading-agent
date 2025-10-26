@@ -1,4 +1,4 @@
-import { router } from "../trpc";
+import { router } from "../../trpc/trpc";
 import { exampleRouter } from "./example";
 
 /**

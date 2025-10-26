@@ -1,3 +1,5 @@
+import { MastraService } from "./mastra";
+
 export function server() {
-  console.log("Server is running");
+  MastraService.getInstance();
 }
