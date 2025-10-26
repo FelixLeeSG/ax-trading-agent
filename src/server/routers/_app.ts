@@ -1,5 +1,8 @@
 import { router } from "../../trpc/trpc";
 import { exampleRouter } from "./example";
+import { chatRouter } from "./chat";
+import { tradingRouter } from "./trading";
+import { tradingChatRouter } from "./trading-chat";
 
 /**
  * 主路由器
@@ -7,6 +10,9 @@ import { exampleRouter } from "./example";
  */
 export const appRouter = router({
   example: exampleRouter,
+  chat: chatRouter,
+  trading: tradingRouter,
+  tradingChat: tradingChatRouter,
   // 在这里添加更多路由
 });
 

@@ -1,0 +1,659 @@
+import { EventEmitter } from 'events';
+import { v4 as uuidv4 } from 'uuid';
+import { HttpTransport, ExchangeClient, InfoClient } from '@nktkas/hyperliquid';
+
+export interface OpenLongParams {
+  symbol: string;
+  amountUsdt: number;
+  leverage?: number;
+  entryType: 'market' | 'limit';
+  entryPrice?: number;
+  takeProfitPrice?: number;
+  stopLossPrice?: number;
+  expireAt?: string;
+  idempotencyKey: string;
+}
+
+export interface OpenShortParams extends OpenLongParams {}
+
+export interface ClosePositionParams {
+  strategyId: string;
+  closeType: 'market' | 'limit';
+  closePrice?: number;
+  closeRatio?: number;
+  reason?: string;
+  idempotencyKey: string;
+}
+
+export interface Strategy {
+  id: string;
+  strategyCode: 'open_long' | 'open_short';
+  symbol: string;
+  status: 'pending' | 'active' | 'closed' | 'failed';
+  archiveReason?: 'take_profit' | 'stop_loss' | 'expired' | 'manual';
+  amountUsdt: number;
+  leverage: number;
+  entryType: 'market' | 'limit';
+  entryPrice?: number;
+  takeProfitPrice?: number;
+  stopLossPrice?: number;
+  expireAt?: Date;
+  quantity?: number;
+  avgEntryPrice?: number;
+  unrealizedPnl: number;
+  realizedPnl: number;
+  entryFee: number;
+  exitFee: number;
+  fundingFee: number;
+  idempotencyKey: string;
+  createdAt: Date;
+  updatedAt: Date;
+  closedAt?: Date;
+}
+
+export interface Order {
+  id: string;
+  strategyId: string;
+  hyperliquidOrderId?: string;
+  orderType: 'entry' | 'take_profit' | 'stop_loss' | 'close';
+  side: 'buy' | 'sell';
+  price: number;
+  quantity: number;
+  filledQuantity: number;
+  status: 'pending' | 'partial' | 'filled' | 'cancelled';
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export class TradingBot extends EventEmitter {
+  private static instance: TradingBot;
+  private exchange: any;  // ExchangeClient - using any to bypass API type mismatches
+  private info: any;      // InfoClient - using any to bypass API type mismatches
+  private strategies: Map<string, Strategy> = new Map();
+  private orders: Map<string, Order[]> = new Map();
+  private monitorInterval?: NodeJS.Timeout;
+  private walletAddress: string;
+
+  private constructor() {
+    super();
+
+    const privateKey = process.env.HYPERLIQUID_PRIVATE_KEY || '';
+    this.walletAddress = process.env.HYPERLIQUID_WALLET_ADDRESS || '';
+    const isTestnet = process.env.HYPERLIQUID_TESTNET === 'true';
+
+    try {
+      const transport = new HttpTransport({
+        isTestnet,
+      });
+
+      this.exchange = new ExchangeClient({
+        wallet: privateKey,
+        transport,
+      });
+
+      this.info = new InfoClient({
+        transport,
+      });
+    } catch (error) {
+      console.error('Failed to initialize Hyperliquid client:', error);
+      // Initialize with dummy clients to prevent crashes
+      this.exchange = {} as any;
+      this.info = {} as any;
+    }
+  }
+
+  static getInstance(): TradingBot {
+    if (!TradingBot.instance) {
+      TradingBot.instance = new TradingBot();
+      TradingBot.instance.startMonitoring();
+    }
+    return TradingBot.instance;
+  }
+
+  // ===== Tool 1: Open Long Position =====
+  async openLong(params: OpenLongParams) {
+    const existing = Array.from(this.strategies.values()).find(
+      s => s.idempotencyKey === params.idempotencyKey
+    );
+    if (existing) return this.toResponse(existing);
+
+    const strategy: Strategy = {
+      id: uuidv4(),
+      strategyCode: 'open_long',
+      symbol: params.symbol,
+      status: 'pending',
+      amountUsdt: params.amountUsdt,
+      leverage: params.leverage || 1,
+      entryType: params.entryType,
+      entryPrice: params.entryPrice,
+      takeProfitPrice: params.takeProfitPrice,
+      stopLossPrice: params.stopLossPrice,
+      expireAt: params.expireAt ? new Date(params.expireAt) : undefined,
+      unrealizedPnl: 0,
+      realizedPnl: 0,
+      entryFee: 0,
+      exitFee: 0,
+      fundingFee: 0,
+      idempotencyKey: params.idempotencyKey,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    this.strategies.set(strategy.id, strategy);
+    this.orders.set(strategy.id, []);
+
+    this.executeOpenLong(strategy.id).catch(err => {
+      console.error(`Strategy ${strategy.id} failed:`, err);
+      strategy.status = 'failed';
+    });
+
+    return this.toResponse(strategy);
+  }
+
+  // ===== Tool 2: Open Short Position =====
+  async openShort(params: OpenShortParams) {
+    const existing = Array.from(this.strategies.values()).find(
+      s => s.idempotencyKey === params.idempotencyKey
+    );
+    if (existing) return this.toResponse(existing);
+
+    const strategy: Strategy = {
+      id: uuidv4(),
+      strategyCode: 'open_short',
+      symbol: params.symbol,
+      status: 'pending',
+      amountUsdt: params.amountUsdt,
+      leverage: params.leverage || 1,
+      entryType: params.entryType,
+      entryPrice: params.entryPrice,
+      takeProfitPrice: params.takeProfitPrice,
+      stopLossPrice: params.stopLossPrice,
+      expireAt: params.expireAt ? new Date(params.expireAt) : undefined,
+      unrealizedPnl: 0,
+      realizedPnl: 0,
+      entryFee: 0,
+      exitFee: 0,
+      fundingFee: 0,
+      idempotencyKey: params.idempotencyKey,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    this.strategies.set(strategy.id, strategy);
+    this.orders.set(strategy.id, []);
+
+    this.executeOpenShort(strategy.id).catch(err => {
+      console.error(`Strategy ${strategy.id} failed:`, err);
+      strategy.status = 'failed';
+    });
+
+    return this.toResponse(strategy);
+  }
+
+  // ===== Tool 3: Close Position =====
+  async closePosition(params: ClosePositionParams) {
+    const strategy = this.strategies.get(params.strategyId);
+    if (!strategy) throw new Error('Strategy not found');
+    if (strategy.status === 'closed') {
+      return { strategyId: params.strategyId, status: 'closed', message: 'Already closed' };
+    }
+
+    // Cancel take-profit and stop-loss orders
+    const orders = this.orders.get(params.strategyId) || [];
+    for (const order of orders) {
+      if ((order.orderType === 'take_profit' || order.orderType === 'stop_loss') &&
+          order.hyperliquidOrderId) {
+        try {
+          await this.exchange.cancel({
+            cancels: [{
+              a: this.getAssetIndex(strategy.symbol),
+              oid: parseInt(order.hyperliquidOrderId),
+            }]
+          });
+        } catch (err) {
+          console.error('Cancel order failed:', err);
+        }
+      }
+    }
+
+    if (!strategy.quantity) throw new Error('No position to close');
+
+    const closeQty = strategy.quantity * (params.closeRatio || 1.0);
+
+    // Market close
+    const result = await this.exchange.order({
+      orders: [{
+        asset: this.getAssetIndex(strategy.symbol),
+        isBuy: strategy.strategyCode === 'open_short',
+        limitPx: params.closeType === 'market' ? 0 : (params.closePrice || 0),
+        sz: closeQty,
+        reduceOnly: true,
+        orderType: { limit: { tif: params.closeType === 'market' ? 'Ioc' : 'Gtc' } }
+      }],
+      grouping: 'na'
+    });
+
+    const closeOrder: Order = {
+      id: uuidv4(),
+      strategyId: params.strategyId,
+      hyperliquidOrderId: result.response?.data?.statuses?.[0]?.resting?.oid?.toString(),
+      orderType: 'close',
+      side: strategy.strategyCode === 'open_long' ? 'sell' : 'buy',
+      price: params.closePrice || 0,
+      quantity: closeQty,
+      filledQuantity: closeQty,
+      status: 'filled',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    orders.push(closeOrder);
+
+    strategy.status = 'closed';
+    strategy.archiveReason = (params.reason as any) || 'manual';
+    strategy.closedAt = new Date();
+    strategy.updatedAt = new Date();
+
+    this.emit('strategy:closed', { strategyId: strategy.id, reason: params.reason });
+
+    return {
+      strategyId: strategy.id,
+      status: 'closed',
+      message: 'Position closed',
+    };
+  }
+
+  // ===== Query Methods =====
+  getStrategy(strategyId: string) {
+    const strategy = this.strategies.get(strategyId);
+    if (!strategy) throw new Error('Strategy not found');
+    return {
+      ...strategy,
+      orders: this.orders.get(strategyId) || [],
+    };
+  }
+
+  listStrategies(filters?: { status?: string; symbol?: string }) {
+    let list = Array.from(this.strategies.values());
+    if (filters?.status) {
+      list = list.filter(s => s.status === filters.status);
+    }
+    if (filters?.symbol) {
+      list = list.filter(s => s.symbol === filters.symbol);
+    }
+    return list.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  // ===== Market Data Query =====
+  async getMarketData(symbol?: string) {
+    try {
+      const meta = await this.info.perpetuals.meta();
+
+      if (!meta || !meta.universe) {
+        throw new Error('Unable to fetch market data');
+      }
+
+      if (symbol) {
+        const asset = meta.universe.find((u: any) => u.name === symbol);
+        if (!asset) {
+          throw new Error(`Symbol ${symbol} not found`);
+        }
+
+        return {
+          symbol: asset.name,
+          markPrice: parseFloat(asset.markPx),
+          indexPrice: parseFloat(asset.indexPx),
+          funding: asset.funding ? parseFloat(asset.funding) : null,
+          fundingRate: asset.nextFundingRate ? parseFloat(asset.nextFundingRate) : null,
+          openInterest: asset.openInterest ? parseFloat(asset.openInterest) : null,
+          volume24h: asset.volume24h ? parseFloat(asset.volume24h) : null,
+          dayChange: asset.dayChange ? parseFloat(asset.dayChange) : null,
+          maxChangePercent: asset.maxChangePercent ? parseFloat(asset.maxChangePercent) : null,
+        };
+      }
+
+      // Return all symbols if no specific symbol is requested
+      return meta.universe.map((asset: any) => ({
+        symbol: asset.name,
+        markPrice: parseFloat(asset.markPx),
+        indexPrice: parseFloat(asset.indexPx),
+        funding: asset.funding ? parseFloat(asset.funding) : null,
+        fundingRate: asset.nextFundingRate ? parseFloat(asset.nextFundingRate) : null,
+        openInterest: asset.openInterest ? parseFloat(asset.openInterest) : null,
+        volume24h: asset.volume24h ? parseFloat(asset.volume24h) : null,
+        dayChange: asset.dayChange ? parseFloat(asset.dayChange) : null,
+        maxChangePercent: asset.maxChangePercent ? parseFloat(asset.maxChangePercent) : null,
+      }));
+    } catch (error) {
+      throw new Error(`Failed to fetch market data: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+  }
+
+  // ===== Private Methods: Execute Open Long =====
+  private async executeOpenLong(strategyId: string) {
+    const strategy = this.strategies.get(strategyId)!;
+
+    // Get current price
+    const meta = await this.info.perpetuals.meta();
+    const asset = meta.universe.find((u: any) => u.name === strategy.symbol);
+    if (!asset) throw new Error('Symbol not found');
+    const currentPrice = parseFloat(asset.markPx);
+
+    // Calculate quantity
+    const quantity = (strategy.amountUsdt * strategy.leverage) / currentPrice;
+
+    // Place entry order
+    const orderResult = await this.exchange.order({
+      orders: [{
+        asset: this.getAssetIndex(strategy.symbol),
+        isBuy: true,
+        limitPx: strategy.entryType === 'limit' ? strategy.entryPrice! : 0,
+        sz: quantity,
+        reduceOnly: false,
+        orderType: { limit: { tif: strategy.entryType === 'limit' ? 'Gtc' : 'Ioc' } }
+      }],
+      grouping: 'na'
+    });
+
+    const orderId = orderResult.response?.data?.statuses?.[0]?.resting?.oid?.toString();
+
+    // Record entry order
+    const entryOrder: Order = {
+      id: uuidv4(),
+      strategyId,
+      hyperliquidOrderId: orderId,
+      orderType: 'entry',
+      side: 'buy',
+      price: strategy.entryPrice || currentPrice,
+      quantity,
+      filledQuantity: 0,
+      status: 'pending',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.orders.get(strategyId)!.push(entryOrder);
+
+    // Wait for fill
+    await new Promise(resolve => setTimeout(resolve, 2000));
+
+    const clearinghouse = await this.info.perpetuals.clearinghouseState(this.walletAddress);
+    const pos = clearinghouse.assetPositions.find((p: any) => p.position.coin === strategy.symbol);
+
+    if (pos) {
+      strategy.quantity = Math.abs(parseFloat(pos.position.szi));
+      strategy.avgEntryPrice = parseFloat(pos.position.entryPx);
+      strategy.entryFee = strategy.quantity * strategy.avgEntryPrice * 0.0005;
+      strategy.status = 'active';
+      entryOrder.status = 'filled';
+      entryOrder.filledQuantity = strategy.quantity;
+
+      // Set take-profit
+      if (strategy.takeProfitPrice) {
+        const tpResult = await this.exchange.order({
+          orders: [{
+            asset: this.getAssetIndex(strategy.symbol),
+            isBuy: false,
+            limitPx: strategy.takeProfitPrice,
+            sz: strategy.quantity,
+            reduceOnly: true,
+            orderType: {
+              trigger: {
+                isMarket: true,
+                triggerPx: strategy.takeProfitPrice,
+                tpsl: 'tp'
+              }
+            }
+          }],
+          grouping: 'na'
+        });
+
+        this.orders.get(strategyId)!.push({
+          id: uuidv4(),
+          strategyId,
+          hyperliquidOrderId: tpResult.response?.data?.statuses?.[0]?.resting?.oid?.toString(),
+          orderType: 'take_profit',
+          side: 'sell',
+          price: strategy.takeProfitPrice,
+          quantity: strategy.quantity,
+          filledQuantity: 0,
+          status: 'pending',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        });
+      }
+
+      // Set stop-loss
+      if (strategy.stopLossPrice) {
+        const slResult = await this.exchange.order({
+          orders: [{
+            asset: this.getAssetIndex(strategy.symbol),
+            isBuy: false,
+            limitPx: strategy.stopLossPrice,
+            sz: strategy.quantity,
+            reduceOnly: true,
+            orderType: {
+              trigger: {
+                isMarket: true,
+                triggerPx: strategy.stopLossPrice,
+                tpsl: 'sl'
+              }
+            }
+          }],
+          grouping: 'na'
+        });
+
+        this.orders.get(strategyId)!.push({
+          id: uuidv4(),
+          strategyId,
+          hyperliquidOrderId: slResult.response?.data?.statuses?.[0]?.resting?.oid?.toString(),
+          orderType: 'stop_loss',
+          side: 'sell',
+          price: strategy.stopLossPrice,
+          quantity: strategy.quantity,
+          filledQuantity: 0,
+          status: 'pending',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        });
+      }
+    }
+
+    strategy.updatedAt = new Date();
+    this.emit('strategy:updated', { strategyId });
+  }
+
+  // ===== Private Methods: Execute Open Short =====
+  private async executeOpenShort(strategyId: string) {
+    const strategy = this.strategies.get(strategyId)!;
+
+    const meta = await this.info.perpetuals.meta();
+    const asset = meta.universe.find((u: any) => u.name === strategy.symbol);
+    if (!asset) throw new Error('Symbol not found');
+    const currentPrice = parseFloat(asset.markPx);
+
+    const quantity = (strategy.amountUsdt * strategy.leverage) / currentPrice;
+
+    const orderResult = await this.exchange.order({
+      orders: [{
+        asset: this.getAssetIndex(strategy.symbol),
+        isBuy: false,
+        limitPx: strategy.entryType === 'limit' ? strategy.entryPrice! : 0,
+        sz: quantity,
+        reduceOnly: false,
+        orderType: { limit: { tif: strategy.entryType === 'limit' ? 'Gtc' : 'Ioc' } }
+      }],
+      grouping: 'na'
+    });
+
+    const orderId = orderResult.response?.data?.statuses?.[0]?.resting?.oid?.toString();
+
+    const entryOrder: Order = {
+      id: uuidv4(),
+      strategyId,
+      hyperliquidOrderId: orderId,
+      orderType: 'entry',
+      side: 'sell',
+      price: strategy.entryPrice || currentPrice,
+      quantity,
+      filledQuantity: 0,
+      status: 'pending',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.orders.get(strategyId)!.push(entryOrder);
+
+    await new Promise(resolve => setTimeout(resolve, 2000));
+
+    const clearinghouse = await this.info.perpetuals.clearinghouseState(this.walletAddress);
+    const pos = clearinghouse.assetPositions.find((p: any) => p.position.coin === strategy.symbol);
+
+    if (pos) {
+      strategy.quantity = Math.abs(parseFloat(pos.position.szi));
+      strategy.avgEntryPrice = parseFloat(pos.position.entryPx);
+      strategy.entryFee = strategy.quantity * strategy.avgEntryPrice * 0.0005;
+      strategy.status = 'active';
+      entryOrder.status = 'filled';
+      entryOrder.filledQuantity = strategy.quantity;
+
+      if (strategy.takeProfitPrice) {
+        const tpResult = await this.exchange.order({
+          orders: [{
+            asset: this.getAssetIndex(strategy.symbol),
+            isBuy: true,
+            limitPx: strategy.takeProfitPrice,
+            sz: strategy.quantity,
+            reduceOnly: true,
+            orderType: {
+              trigger: {
+                isMarket: true,
+                triggerPx: strategy.takeProfitPrice,
+                tpsl: 'tp'
+              }
+            }
+          }],
+          grouping: 'na'
+        });
+
+        this.orders.get(strategyId)!.push({
+          id: uuidv4(),
+          strategyId,
+          hyperliquidOrderId: tpResult.response?.data?.statuses?.[0]?.resting?.oid?.toString(),
+          orderType: 'take_profit',
+          side: 'buy',
+          price: strategy.takeProfitPrice,
+          quantity: strategy.quantity,
+          filledQuantity: 0,
+          status: 'pending',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        });
+      }
+
+      if (strategy.stopLossPrice) {
+        const slResult = await this.exchange.order({
+          orders: [{
+            asset: this.getAssetIndex(strategy.symbol),
+            isBuy: true,
+            limitPx: strategy.stopLossPrice,
+            sz: strategy.quantity,
+            reduceOnly: true,
+            orderType: {
+              trigger: {
+                isMarket: true,
+                triggerPx: strategy.stopLossPrice,
+                tpsl: 'sl'
+              }
+            }
+          }],
+          grouping: 'na'
+        });
+
+        this.orders.get(strategyId)!.push({
+          id: uuidv4(),
+          strategyId,
+          hyperliquidOrderId: slResult.response?.data?.statuses?.[0]?.resting?.oid?.toString(),
+          orderType: 'stop_loss',
+          side: 'buy',
+          price: strategy.stopLossPrice,
+          quantity: strategy.quantity,
+          filledQuantity: 0,
+          status: 'pending',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        });
+      }
+    }
+
+    strategy.updatedAt = new Date();
+    this.emit('strategy:updated', { strategyId });
+  }
+
+  // ===== Helper Methods =====
+  private getAssetIndex(symbol: string): number {
+    // Simplified version: hardcoded common coins
+    const mapping: Record<string, number> = {
+      'BTC': 0,
+      'ETH': 1,
+      'SOL': 2,
+      'ARB': 3,
+    };
+    return mapping[symbol] ?? 0;
+  }
+
+  // ===== Background Monitoring =====
+  private startMonitoring() {
+    this.monitorInterval = setInterval(() => {
+      this.checkExpiredStrategies();
+      this.updatePnl();
+    }, 30000);
+  }
+
+  private checkExpiredStrategies() {
+    const now = new Date();
+    for (const strategy of this.strategies.values()) {
+      if (strategy.status === 'active' && strategy.expireAt && strategy.expireAt <= now) {
+        this.closePosition({
+          strategyId: strategy.id,
+          closeType: 'market',
+          reason: 'expired',
+          idempotencyKey: uuidv4(),
+        }).catch(err => console.error('Close expired strategy failed:', err));
+      }
+    }
+  }
+
+  private async updatePnl() {
+    for (const strategy of this.strategies.values()) {
+      if (strategy.status === 'active') {
+        try {
+          const clearinghouse = await this.info.perpetuals.clearinghouseState(this.walletAddress);
+          const pos = clearinghouse.assetPositions.find((p: any) => p.position.coin === strategy.symbol);
+          if (pos) {
+            strategy.unrealizedPnl = parseFloat(pos.position.unrealizedPnl);
+            strategy.updatedAt = new Date();
+          }
+        } catch (err) {
+          console.error('Update PnL failed:', err);
+        }
+      }
+    }
+  }
+
+  private toResponse(strategy: Strategy) {
+    return {
+      strategyId: strategy.id,
+      status: strategy.status,
+      estimatedEntryPrice: strategy.avgEntryPrice,
+      estimatedQuantity: strategy.quantity,
+      message: strategy.status === 'pending' ? 'Strategy created, executing entry...' : 'Entry executed',
+      createdAt: strategy.createdAt,
+    };
+  }
+
+  destroy() {
+    if (this.monitorInterval) {
+      clearInterval(this.monitorInterval);
+    }
+  }
+}
+
+export default TradingBot;
