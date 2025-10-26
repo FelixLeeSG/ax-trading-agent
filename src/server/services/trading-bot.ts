@@ -1,106 +1,106 @@
-import { EventEmitter } from 'events';
-import { v4 as uuidv4 } from 'uuid';
-import { HttpTransport, ExchangeClient, InfoClient } from '@nktkas/hyperliquid';
+import { EventEmitter } from 'events'
+import { v4 as uuidv4 } from 'uuid'
+import { HttpTransport, ExchangeClient, InfoClient } from '@nktkas/hyperliquid'
 
 export interface OpenLongParams {
-  symbol: string;
-  amountUsdt: number;
-  leverage?: number;
-  entryType: 'market' | 'limit';
-  entryPrice?: number;
-  takeProfitPrice?: number;
-  stopLossPrice?: number;
-  expireAt?: string;
-  idempotencyKey: string;
+  symbol: string
+  amountUsdt: number
+  leverage?: number
+  entryType: 'market' | 'limit'
+  entryPrice?: number
+  takeProfitPrice?: number
+  stopLossPrice?: number
+  expireAt?: string
+  idempotencyKey: string
 }
 
-export type OpenShortParams = OpenLongParams;
+export type OpenShortParams = OpenLongParams
 
 export interface ClosePositionParams {
-  strategyId: string;
-  closeType: 'market' | 'limit';
-  closePrice?: number;
-  closeRatio?: number;
-  reason?: string;
-  idempotencyKey: string;
+  strategyId: string
+  closeType: 'market' | 'limit'
+  closePrice?: number
+  closeRatio?: number
+  reason?: string
+  idempotencyKey: string
 }
 
 export interface Strategy {
-  id: string;
-  strategyCode: 'open_long' | 'open_short';
-  symbol: string;
-  status: 'pending' | 'active' | 'closed' | 'failed';
-  archiveReason?: 'take_profit' | 'stop_loss' | 'expired' | 'manual';
-  amountUsdt: number;
-  leverage: number;
-  entryType: 'market' | 'limit';
-  entryPrice?: number;
-  takeProfitPrice?: number;
-  stopLossPrice?: number;
-  expireAt?: Date;
-  quantity?: number;
-  avgEntryPrice?: number;
-  unrealizedPnl: number;
-  realizedPnl: number;
-  entryFee: number;
-  exitFee: number;
-  fundingFee: number;
-  idempotencyKey: string;
-  createdAt: Date;
-  updatedAt: Date;
-  closedAt?: Date;
+  id: string
+  strategyCode: 'open_long' | 'open_short'
+  symbol: string
+  status: 'pending' | 'active' | 'closed' | 'failed'
+  archiveReason?: 'take_profit' | 'stop_loss' | 'expired' | 'manual'
+  amountUsdt: number
+  leverage: number
+  entryType: 'market' | 'limit'
+  entryPrice?: number
+  takeProfitPrice?: number
+  stopLossPrice?: number
+  expireAt?: Date
+  quantity?: number
+  avgEntryPrice?: number
+  unrealizedPnl: number
+  realizedPnl: number
+  entryFee: number
+  exitFee: number
+  fundingFee: number
+  idempotencyKey: string
+  createdAt: Date
+  updatedAt: Date
+  closedAt?: Date
 }
 
 export interface Order {
-  id: string;
-  strategyId: string;
-  hyperliquidOrderId?: string;
-  orderType: 'entry' | 'take_profit' | 'stop_loss' | 'close';
-  side: 'buy' | 'sell';
-  price: number;
-  quantity: number;
-  filledQuantity: number;
-  status: 'pending' | 'partial' | 'filled' | 'cancelled';
-  createdAt: Date;
-  updatedAt: Date;
+  id: string
+  strategyId: string
+  hyperliquidOrderId?: string
+  orderType: 'entry' | 'take_profit' | 'stop_loss' | 'close'
+  side: 'buy' | 'sell'
+  price: number
+  quantity: number
+  filledQuantity: number
+  status: 'pending' | 'partial' | 'filled' | 'cancelled'
+  createdAt: Date
+  updatedAt: Date
 }
 
 export class TradingBot extends EventEmitter {
-  private static instance: TradingBot;
-  private exchange: any; // ExchangeClient - using any to bypass API type mismatches
-  private info: any; // InfoClient - using any to bypass API type mismatches
-  private strategies: Map<string, Strategy> = new Map();
-  private orders: Map<string, Order[]> = new Map();
-  private monitorInterval?: NodeJS.Timeout;
-  private walletAddress: string;
+  private static instance: TradingBot
+  private exchange: any // ExchangeClient - using any to bypass API type mismatches
+  private info: any // InfoClient - using any to bypass API type mismatches
+  private strategies: Map<string, Strategy> = new Map()
+  private orders: Map<string, Order[]> = new Map()
+  private monitorInterval?: NodeJS.Timeout
+  private walletAddress: string
 
   private constructor() {
-    super();
+    super()
 
-    const privateKey = process.env.HYPERLIQUID_PRIVATE_KEY || '';
-    this.walletAddress = process.env.HYPERLIQUID_WALLET_ADDRESS || '';
-    const isTestnet = process.env.HYPERLIQUID_TESTNET === 'true';
+    const privateKey = process.env.HYPERLIQUID_PRIVATE_KEY || ''
+    this.walletAddress = process.env.HYPERLIQUID_WALLET_ADDRESS || ''
+    const isTestnet = process.env.HYPERLIQUID_TESTNET === 'true'
 
     if (!privateKey) {
-      console.error('HYPERLIQUID_PRIVATE_KEY is not set');
+      console.error('HYPERLIQUID_PRIVATE_KEY is not set')
     }
     if (!this.walletAddress) {
-      console.error('HYPERLIQUID_WALLET_ADDRESS is not set');
+      console.error('HYPERLIQUID_WALLET_ADDRESS is not set')
     }
 
     try {
       const transport = new HttpTransport({
         isTestnet,
-      });
+      })
 
       this.exchange = new ExchangeClient({
         wallet: privateKey,
         transport,
-      });
+      })
 
       this.info = new InfoClient({
         transport,
-      });
+      })
 
       console.log('Hyperliquid client initialized successfully', {
         isTestnet,
@@ -109,25 +109,25 @@ export class TradingBot extends EventEmitter {
         hasInfoMeta: !!(this.info && typeof this.info.meta === 'function'),
         hasExchange: !!this.exchange,
         hasOrder: !!(this.exchange && typeof this.exchange.order === 'function'),
-      });
+      })
     } catch (error) {
-      console.error('Failed to initialize Hyperliquid client:', error);
+      console.error('Failed to initialize Hyperliquid client:', error)
       console.error('Error details:', {
         message: error instanceof Error ? error.message : 'Unknown error',
         stack: error instanceof Error ? error.stack : undefined,
-      });
+      })
       // Initialize with dummy clients to prevent crashes
-      this.exchange = {} as any;
-      this.info = {} as any;
+      this.exchange = {} as any
+      this.info = {} as any
     }
   }
 
   static getInstance(): TradingBot {
     if (!TradingBot.instance) {
-      TradingBot.instance = new TradingBot();
-      TradingBot.instance.startMonitoring();
+      TradingBot.instance = new TradingBot()
+      TradingBot.instance.startMonitoring()
     }
-    return TradingBot.instance;
+    return TradingBot.instance
   }
 
   // ===== Helper Methods =====
@@ -139,10 +139,10 @@ export class TradingBot extends EventEmitter {
         walletAddress: this.walletAddress,
         infoType: typeof this.info,
         infoKeys: this.info ? Object.keys(this.info) : [],
-      });
+      })
       throw new Error(
         'Trading client not properly initialized. Please check your Hyperliquid configuration.'
-      );
+      )
     }
     if (!this.exchange || typeof this.exchange.order !== 'function') {
       console.error('Exchange client check failed:', {
@@ -151,10 +151,10 @@ export class TradingBot extends EventEmitter {
         walletAddress: this.walletAddress,
         exchangeType: typeof this.exchange,
         exchangeKeys: this.exchange ? Object.keys(this.exchange) : [],
-      });
+      })
       throw new Error(
         'Exchange client not properly initialized. Please check your Hyperliquid configuration.'
-      );
+      )
     }
   }
 
@@ -162,8 +162,8 @@ export class TradingBot extends EventEmitter {
   async openLong(params: OpenLongParams) {
     const existing = Array.from(this.strategies.values()).find(
       s => s.idempotencyKey === params.idempotencyKey
-    );
-    if (existing) return this.toResponse(existing);
+    )
+    if (existing) return this.toResponse(existing)
 
     const strategy: Strategy = {
       id: uuidv4(),
@@ -185,25 +185,25 @@ export class TradingBot extends EventEmitter {
       idempotencyKey: params.idempotencyKey,
       createdAt: new Date(),
       updatedAt: new Date(),
-    };
+    }
 
-    this.strategies.set(strategy.id, strategy);
-    this.orders.set(strategy.id, []);
+    this.strategies.set(strategy.id, strategy)
+    this.orders.set(strategy.id, [])
 
     this.executeOpenLong(strategy.id).catch(err => {
-      console.error(`Strategy ${strategy.id} failed:`, err);
-      strategy.status = 'failed';
-    });
+      console.error(`Strategy ${strategy.id} failed:`, err)
+      strategy.status = 'failed'
+    })
 
-    return this.toResponse(strategy);
+    return this.toResponse(strategy)
   }
 
   // ===== Tool 2: Open Short Position =====
   async openShort(params: OpenShortParams) {
     const existing = Array.from(this.strategies.values()).find(
       s => s.idempotencyKey === params.idempotencyKey
-    );
-    if (existing) return this.toResponse(existing);
+    )
+    if (existing) return this.toResponse(existing)
 
     const strategy: Strategy = {
       id: uuidv4(),
@@ -225,33 +225,33 @@ export class TradingBot extends EventEmitter {
       idempotencyKey: params.idempotencyKey,
       createdAt: new Date(),
       updatedAt: new Date(),
-    };
+    }
 
-    this.strategies.set(strategy.id, strategy);
-    this.orders.set(strategy.id, []);
+    this.strategies.set(strategy.id, strategy)
+    this.orders.set(strategy.id, [])
 
     this.executeOpenShort(strategy.id).catch(err => {
-      console.error(`Strategy ${strategy.id} failed:`, err);
-      strategy.status = 'failed';
-    });
+      console.error(`Strategy ${strategy.id} failed:`, err)
+      strategy.status = 'failed'
+    })
 
-    return this.toResponse(strategy);
+    return this.toResponse(strategy)
   }
 
   // ===== Tool 3: Close Position =====
   async closePosition(params: ClosePositionParams) {
-    const strategy = this.strategies.get(params.strategyId);
-    if (!strategy) throw new Error('Strategy not found');
+    const strategy = this.strategies.get(params.strategyId)
+    if (!strategy) throw new Error('Strategy not found')
     if (strategy.status === 'closed') {
       return {
         strategyId: params.strategyId,
         status: 'closed',
         message: 'Already closed',
-      };
+      }
     }
 
     // Cancel take-profit and stop-loss orders
-    const orders = this.orders.get(params.strategyId) || [];
+    const orders = this.orders.get(params.strategyId) || []
     for (const order of orders) {
       if (
         (order.orderType === 'take_profit' || order.orderType === 'stop_loss') &&
@@ -265,16 +265,16 @@ export class TradingBot extends EventEmitter {
                 oid: parseInt(order.hyperliquidOrderId),
               },
             ],
-          });
+          })
         } catch (err) {
-          console.error('Cancel order failed:', err);
+          console.error('Cancel order failed:', err)
         }
       }
     }
 
-    if (!strategy.quantity) throw new Error('No position to close');
+    if (!strategy.quantity) throw new Error('No position to close')
 
-    const closeQty = strategy.quantity * (params.closeRatio || 1.0);
+    const closeQty = strategy.quantity * (params.closeRatio || 1.0)
 
     // Market close
     const result = await this.exchange.order({
@@ -291,7 +291,7 @@ export class TradingBot extends EventEmitter {
         },
       ],
       grouping: 'na',
-    });
+    })
 
     const closeOrder: Order = {
       id: uuidv4(),
@@ -305,63 +305,63 @@ export class TradingBot extends EventEmitter {
       status: 'filled',
       createdAt: new Date(),
       updatedAt: new Date(),
-    };
-    orders.push(closeOrder);
+    }
+    orders.push(closeOrder)
 
-    strategy.status = 'closed';
-    strategy.archiveReason = (params.reason as any) || 'manual';
-    strategy.closedAt = new Date();
-    strategy.updatedAt = new Date();
+    strategy.status = 'closed'
+    strategy.archiveReason = (params.reason as any) || 'manual'
+    strategy.closedAt = new Date()
+    strategy.updatedAt = new Date()
 
     this.emit('strategy:closed', {
       strategyId: strategy.id,
       reason: params.reason,
-    });
+    })
 
     return {
       strategyId: strategy.id,
       status: 'closed',
       message: 'Position closed',
-    };
+    }
   }
 
   // ===== Query Methods =====
   getStrategy(strategyId: string) {
-    const strategy = this.strategies.get(strategyId);
-    if (!strategy) throw new Error('Strategy not found');
+    const strategy = this.strategies.get(strategyId)
+    if (!strategy) throw new Error('Strategy not found')
     return {
       ...strategy,
       orders: this.orders.get(strategyId) || [],
-    };
+    }
   }
 
   listStrategies(filters?: { status?: string; symbol?: string }) {
-    let list = Array.from(this.strategies.values());
+    let list = Array.from(this.strategies.values())
     if (filters?.status) {
-      list = list.filter(s => s.status === filters.status);
+      list = list.filter(s => s.status === filters.status)
     }
     if (filters?.symbol) {
-      list = list.filter(s => s.symbol === filters.symbol);
+      list = list.filter(s => s.symbol === filters.symbol)
     }
-    return list.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    return list.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
   }
 
   // ===== Market Data Query =====
   async getMarketData(symbol?: string) {
     try {
       // Check if info client is properly initialized
-      this.ensureClientInitialized();
+      this.ensureClientInitialized()
 
-      const meta = await this.info.meta();
+      const meta = await this.info.meta()
 
       if (!meta || !meta.universe) {
-        throw new Error('Unable to fetch market data');
+        throw new Error('Unable to fetch market data')
       }
 
       if (symbol) {
-        const asset = meta.universe.find((u: any) => u.name === symbol);
+        const asset = meta.universe.find((u: any) => u.name === symbol)
         if (!asset) {
-          throw new Error(`Symbol ${symbol} not found`);
+          throw new Error(`Symbol ${symbol} not found`)
         }
 
         return {
@@ -374,7 +374,7 @@ export class TradingBot extends EventEmitter {
           volume24h: asset.volume24h ? parseFloat(asset.volume24h) : null,
           dayChange: asset.dayChange ? parseFloat(asset.dayChange) : null,
           maxChangePercent: asset.maxChangePercent ? parseFloat(asset.maxChangePercent) : null,
-        };
+        }
       }
 
       // Return all symbols if no specific symbol is requested
@@ -388,29 +388,29 @@ export class TradingBot extends EventEmitter {
         volume24h: asset.volume24h ? parseFloat(asset.volume24h) : null,
         dayChange: asset.dayChange ? parseFloat(asset.dayChange) : null,
         maxChangePercent: asset.maxChangePercent ? parseFloat(asset.maxChangePercent) : null,
-      }));
+      }))
     } catch (error) {
       throw new Error(
         `Failed to fetch market data: ${error instanceof Error ? error.message : 'Unknown error'}`
-      );
+      )
     }
   }
 
   // ===== Private Methods: Execute Open Long =====
   private async executeOpenLong(strategyId: string) {
-    const strategy = this.strategies.get(strategyId)!;
+    const strategy = this.strategies.get(strategyId)!
 
     // Ensure client is initialized
-    this.ensureClientInitialized();
+    this.ensureClientInitialized()
 
     // Get current price
-    const meta = await this.info.meta();
-    const asset = meta.universe.find((u: any) => u.name === strategy.symbol);
-    if (!asset) throw new Error('Symbol not found');
-    const currentPrice = parseFloat(asset.markPx);
+    const meta = await this.info.meta()
+    const asset = meta.universe.find((u: any) => u.name === strategy.symbol)
+    if (!asset) throw new Error('Symbol not found')
+    const currentPrice = parseFloat(asset.markPx)
 
     // Calculate quantity
-    const quantity = (strategy.amountUsdt * strategy.leverage) / currentPrice;
+    const quantity = (strategy.amountUsdt * strategy.leverage) / currentPrice
 
     // Place entry order
     const orderResult = await this.exchange.order({
@@ -427,9 +427,9 @@ export class TradingBot extends EventEmitter {
         },
       ],
       grouping: 'na',
-    });
+    })
 
-    const orderId = orderResult.response?.data?.statuses?.[0]?.resting?.oid?.toString();
+    const orderId = orderResult.response?.data?.statuses?.[0]?.resting?.oid?.toString()
 
     // Record entry order
     const entryOrder: Order = {
@@ -444,22 +444,22 @@ export class TradingBot extends EventEmitter {
       status: 'pending',
       createdAt: new Date(),
       updatedAt: new Date(),
-    };
-    this.orders.get(strategyId)!.push(entryOrder);
+    }
+    this.orders.get(strategyId)!.push(entryOrder)
 
     // Wait for fill
-    await new Promise(resolve => setTimeout(resolve, 2000));
+    await new Promise(resolve => setTimeout(resolve, 2000))
 
-    const clearinghouse = await this.info.clearinghouseState(this.walletAddress);
-    const pos = clearinghouse.assetPositions.find((p: any) => p.position.coin === strategy.symbol);
+    const clearinghouse = await this.info.clearinghouseState(this.walletAddress)
+    const pos = clearinghouse.assetPositions.find((p: any) => p.position.coin === strategy.symbol)
 
     if (pos) {
-      strategy.quantity = Math.abs(parseFloat(pos.position.szi));
-      strategy.avgEntryPrice = parseFloat(pos.position.entryPx);
-      strategy.entryFee = strategy.quantity * strategy.avgEntryPrice * 0.0005;
-      strategy.status = 'active';
-      entryOrder.status = 'filled';
-      entryOrder.filledQuantity = strategy.quantity;
+      strategy.quantity = Math.abs(parseFloat(pos.position.szi))
+      strategy.avgEntryPrice = parseFloat(pos.position.entryPx)
+      strategy.entryFee = strategy.quantity * strategy.avgEntryPrice * 0.0005
+      strategy.status = 'active'
+      entryOrder.status = 'filled'
+      entryOrder.filledQuantity = strategy.quantity
 
       // Set take-profit
       if (strategy.takeProfitPrice) {
@@ -481,7 +481,7 @@ export class TradingBot extends EventEmitter {
             },
           ],
           grouping: 'na',
-        });
+        })
 
         this.orders.get(strategyId)!.push({
           id: uuidv4(),
@@ -495,7 +495,7 @@ export class TradingBot extends EventEmitter {
           status: 'pending',
           createdAt: new Date(),
           updatedAt: new Date(),
-        });
+        })
       }
 
       // Set stop-loss
@@ -518,7 +518,7 @@ export class TradingBot extends EventEmitter {
             },
           ],
           grouping: 'na',
-        });
+        })
 
         this.orders.get(strategyId)!.push({
           id: uuidv4(),
@@ -532,27 +532,27 @@ export class TradingBot extends EventEmitter {
           status: 'pending',
           createdAt: new Date(),
           updatedAt: new Date(),
-        });
+        })
       }
     }
 
-    strategy.updatedAt = new Date();
-    this.emit('strategy:updated', { strategyId });
+    strategy.updatedAt = new Date()
+    this.emit('strategy:updated', { strategyId })
   }
 
   // ===== Private Methods: Execute Open Short =====
   private async executeOpenShort(strategyId: string) {
-    const strategy = this.strategies.get(strategyId)!;
+    const strategy = this.strategies.get(strategyId)!
 
     // Ensure client is initialized
-    this.ensureClientInitialized();
+    this.ensureClientInitialized()
 
-    const meta = await this.info.meta();
-    const asset = meta.universe.find((u: any) => u.name === strategy.symbol);
-    if (!asset) throw new Error('Symbol not found');
-    const currentPrice = parseFloat(asset.markPx);
+    const meta = await this.info.meta()
+    const asset = meta.universe.find((u: any) => u.name === strategy.symbol)
+    if (!asset) throw new Error('Symbol not found')
+    const currentPrice = parseFloat(asset.markPx)
 
-    const quantity = (strategy.amountUsdt * strategy.leverage) / currentPrice;
+    const quantity = (strategy.amountUsdt * strategy.leverage) / currentPrice
 
     const orderResult = await this.exchange.order({
       orders: [
@@ -568,9 +568,9 @@ export class TradingBot extends EventEmitter {
         },
       ],
       grouping: 'na',
-    });
+    })
 
-    const orderId = orderResult.response?.data?.statuses?.[0]?.resting?.oid?.toString();
+    const orderId = orderResult.response?.data?.statuses?.[0]?.resting?.oid?.toString()
 
     const entryOrder: Order = {
       id: uuidv4(),
@@ -584,21 +584,21 @@ export class TradingBot extends EventEmitter {
       status: 'pending',
       createdAt: new Date(),
       updatedAt: new Date(),
-    };
-    this.orders.get(strategyId)!.push(entryOrder);
+    }
+    this.orders.get(strategyId)!.push(entryOrder)
 
-    await new Promise(resolve => setTimeout(resolve, 2000));
+    await new Promise(resolve => setTimeout(resolve, 2000))
 
-    const clearinghouse = await this.info.clearinghouseState(this.walletAddress);
-    const pos = clearinghouse.assetPositions.find((p: any) => p.position.coin === strategy.symbol);
+    const clearinghouse = await this.info.clearinghouseState(this.walletAddress)
+    const pos = clearinghouse.assetPositions.find((p: any) => p.position.coin === strategy.symbol)
 
     if (pos) {
-      strategy.quantity = Math.abs(parseFloat(pos.position.szi));
-      strategy.avgEntryPrice = parseFloat(pos.position.entryPx);
-      strategy.entryFee = strategy.quantity * strategy.avgEntryPrice * 0.0005;
-      strategy.status = 'active';
-      entryOrder.status = 'filled';
-      entryOrder.filledQuantity = strategy.quantity;
+      strategy.quantity = Math.abs(parseFloat(pos.position.szi))
+      strategy.avgEntryPrice = parseFloat(pos.position.entryPx)
+      strategy.entryFee = strategy.quantity * strategy.avgEntryPrice * 0.0005
+      strategy.status = 'active'
+      entryOrder.status = 'filled'
+      entryOrder.filledQuantity = strategy.quantity
 
       if (strategy.takeProfitPrice) {
         const tpResult = await this.exchange.order({
@@ -619,7 +619,7 @@ export class TradingBot extends EventEmitter {
             },
           ],
           grouping: 'na',
-        });
+        })
 
         this.orders.get(strategyId)!.push({
           id: uuidv4(),
@@ -633,7 +633,7 @@ export class TradingBot extends EventEmitter {
           status: 'pending',
           createdAt: new Date(),
           updatedAt: new Date(),
-        });
+        })
       }
 
       if (strategy.stopLossPrice) {
@@ -655,7 +655,7 @@ export class TradingBot extends EventEmitter {
             },
           ],
           grouping: 'na',
-        });
+        })
 
         this.orders.get(strategyId)!.push({
           id: uuidv4(),
@@ -669,12 +669,12 @@ export class TradingBot extends EventEmitter {
           status: 'pending',
           createdAt: new Date(),
           updatedAt: new Date(),
-        });
+        })
       }
     }
 
-    strategy.updatedAt = new Date();
-    this.emit('strategy:updated', { strategyId });
+    strategy.updatedAt = new Date()
+    this.emit('strategy:updated', { strategyId })
   }
 
   // ===== Helper Methods =====
@@ -685,20 +685,20 @@ export class TradingBot extends EventEmitter {
       ETH: 1,
       SOL: 2,
       ARB: 3,
-    };
-    return mapping[symbol] ?? 0;
+    }
+    return mapping[symbol] ?? 0
   }
 
   // ===== Background Monitoring =====
   private startMonitoring() {
     this.monitorInterval = setInterval(() => {
-      this.checkExpiredStrategies();
-      this.updatePnl();
-    }, 30000);
+      this.checkExpiredStrategies()
+      this.updatePnl()
+    }, 30000)
   }
 
   private checkExpiredStrategies() {
-    const now = new Date();
+    const now = new Date()
     for (const strategy of this.strategies.values()) {
       if (strategy.status === 'active' && strategy.expireAt && strategy.expireAt <= now) {
         this.closePosition({
@@ -706,7 +706,7 @@ export class TradingBot extends EventEmitter {
           closeType: 'market',
           reason: 'expired',
           idempotencyKey: uuidv4(),
-        }).catch(err => console.error('Close expired strategy failed:', err));
+        }).catch(err => console.error('Close expired strategy failed:', err))
       }
     }
   }
@@ -717,19 +717,19 @@ export class TradingBot extends EventEmitter {
         try {
           // Skip if client not initialized
           if (!this.info || typeof this.info.meta !== 'function') {
-            continue;
+            continue
           }
 
-          const clearinghouse = await this.info.clearinghouseState(this.walletAddress);
+          const clearinghouse = await this.info.clearinghouseState(this.walletAddress)
           const pos = clearinghouse.assetPositions.find(
             (p: any) => p.position.coin === strategy.symbol
-          );
+          )
           if (pos) {
-            strategy.unrealizedPnl = parseFloat(pos.position.unrealizedPnl);
-            strategy.updatedAt = new Date();
+            strategy.unrealizedPnl = parseFloat(pos.position.unrealizedPnl)
+            strategy.updatedAt = new Date()
           }
         } catch (err) {
-          console.error('Update PnL failed:', err);
+          console.error('Update PnL failed:', err)
         }
       }
     }
@@ -744,14 +744,14 @@ export class TradingBot extends EventEmitter {
       message:
         strategy.status === 'pending' ? 'Strategy created, executing entry...' : 'Entry executed',
       createdAt: strategy.createdAt,
-    };
+    }
   }
 
   destroy() {
     if (this.monitorInterval) {
-      clearInterval(this.monitorInterval);
+      clearInterval(this.monitorInterval)
     }
   }
 }
 
-export default TradingBot;
+export default TradingBot
