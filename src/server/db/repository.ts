@@ -1,5 +1,5 @@
-import { db } from './index';
-import type { Strategy, Order } from '../services/trading-bot';
+import { db } from './index'
+import type { Strategy, Order } from '../services/trading-bot'
 
 export class StrategyRepository {
   static async create(strategy: Strategy) {
@@ -36,7 +36,7 @@ export class StrategyRepository {
         strategy.createdAt.toISOString(),
         strategy.updatedAt.toISOString(),
       ]
-    );
+    )
   }
 
   static async update(strategy: Strategy) {
@@ -62,40 +62,40 @@ export class StrategyRepository {
         strategy.closedAt?.toISOString() ?? null,
         strategy.id,
       ]
-    );
+    )
   }
 
   static async findById(id: string) {
-    const result = await db.execute('SELECT * FROM strategies WHERE id = ?', [id]);
-    return result.rows[0];
+    const result = await db.execute('SELECT * FROM strategies WHERE id = ?', [id])
+    return result.rows[0]
   }
 
   static async findByIdempotencyKey(key: string) {
-    const result = await db.execute('SELECT * FROM strategies WHERE idempotency_key = ?', [key]);
-    return result.rows[0];
+    const result = await db.execute('SELECT * FROM strategies WHERE idempotency_key = ?', [key])
+    return result.rows[0]
   }
 
   static async findAll(filters?: { status?: string; symbol?: string }) {
-    let sql = 'SELECT * FROM strategies';
-    const args: string[] = [];
+    let sql = 'SELECT * FROM strategies'
+    const args: string[] = []
 
     if (filters?.status || filters?.symbol) {
-      const conditions = [];
+      const conditions = []
       if (filters.status) {
-        conditions.push('status = ?');
-        args.push(filters.status);
+        conditions.push('status = ?')
+        args.push(filters.status)
       }
       if (filters.symbol) {
-        conditions.push('symbol = ?');
-        args.push(filters.symbol);
+        conditions.push('symbol = ?')
+        args.push(filters.symbol)
       }
-      sql += ' WHERE ' + conditions.join(' AND ');
+      sql += ' WHERE ' + conditions.join(' AND ')
     }
 
-    sql += ' ORDER BY created_at DESC';
+    sql += ' ORDER BY created_at DESC'
 
-    const result = await db.execute(sql, args.length > 0 ? args : undefined);
-    return result.rows;
+    const result = await db.execute(sql, args.length > 0 ? args : undefined)
+    return result.rows
   }
 }
 
@@ -122,15 +122,15 @@ export class OrderRepository {
         order.createdAt.toISOString(),
         order.updatedAt.toISOString(),
       ]
-    );
+    )
   }
 
   static async findByStrategyId(strategyId: string) {
     const result = await db.execute(
       'SELECT * FROM orders WHERE strategy_id = ? ORDER BY created_at ASC',
       [strategyId]
-    );
-    return result.rows;
+    )
+    return result.rows
   }
 
   static async update(order: Order) {
@@ -141,13 +141,13 @@ export class OrderRepository {
         WHERE id = ?
       `,
       [order.status, order.filledQuantity, order.updatedAt.toISOString(), order.id]
-    );
+    )
   }
 }
 
 export class TradingLogRepository {
   static async create(strategyId: string, eventType: string, message: string, metadata?: any) {
-    const id = crypto.randomUUID();
+    const id = crypto.randomUUID()
     await db.execute(
       `
         INSERT INTO trading_logs (id, strategy_id, event_type, message, metadata, created_at)
@@ -161,7 +161,7 @@ export class TradingLogRepository {
         metadata ? JSON.stringify(metadata) : null,
         new Date().toISOString(),
       ]
-    );
+    )
   }
 
   static async findByStrategyId(strategyId: string, limit = 100) {
@@ -173,7 +173,7 @@ export class TradingLogRepository {
         LIMIT ?
       `,
       [strategyId, limit.toString()]
-    );
-    return result.rows;
+    )
+    return result.rows
   }
 }

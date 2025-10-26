@@ -1,5 +1,5 @@
-import { db } from '../db';
-import { v4 as uuidv4 } from 'uuid';
+import { db } from '../db'
+import { v4 as uuidv4 } from 'uuid'
 
 /**
  * Mastra SQLite Storage Adapter
@@ -7,36 +7,36 @@ import { v4 as uuidv4 } from 'uuid';
  */
 
 export interface ConversationMessage {
-  id: string;
-  agentId: string;
-  sessionId: string;
-  role: 'user' | 'assistant';
-  content: string;
-  metadata?: Record<string, any>;
-  createdAt: Date;
+  id: string
+  agentId: string
+  sessionId: string
+  role: 'user' | 'assistant'
+  content: string
+  metadata?: Record<string, any>
+  createdAt: Date
 }
 
 export interface ExecutionLog {
-  id: string;
-  agentId: string;
-  sessionId: string;
-  toolId?: string;
-  executionStatus: 'pending' | 'success' | 'error';
-  input?: Record<string, any>;
-  output?: Record<string, any>;
-  error?: string;
-  duration: number; // milliseconds
-  createdAt: Date;
+  id: string
+  agentId: string
+  sessionId: string
+  toolId?: string
+  executionStatus: 'pending' | 'success' | 'error'
+  input?: Record<string, any>
+  output?: Record<string, any>
+  error?: string
+  duration: number // milliseconds
+  createdAt: Date
 }
 
 export interface AgentSession {
-  id: string;
-  agentId: string;
-  userId?: string;
-  status: 'active' | 'closed';
-  metadata?: Record<string, any>;
-  createdAt: Date;
-  closedAt?: Date;
+  id: string
+  agentId: string
+  userId?: string
+  status: 'active' | 'closed'
+  metadata?: Record<string, any>
+  createdAt: Date
+  closedAt?: Date
 }
 
 /**
@@ -56,7 +56,7 @@ export async function initializeMastraStorage() {
         created_at DATETIME NOT NULL,
         FOREIGN KEY (session_id) REFERENCES mastra_sessions(id)
       )
-    `);
+    `)
 
     // 创建执行日志表
     await db.execute(`
@@ -73,7 +73,7 @@ export async function initializeMastraStorage() {
         created_at DATETIME NOT NULL,
         FOREIGN KEY (session_id) REFERENCES mastra_sessions(id)
       )
-    `);
+    `)
 
     // 创建会话表
     await db.execute(`
@@ -86,37 +86,37 @@ export async function initializeMastraStorage() {
         created_at DATETIME NOT NULL,
         closed_at DATETIME
       )
-    `);
+    `)
 
     // 创建索引以提高查询性能
     await db.execute(`
       CREATE INDEX IF NOT EXISTS idx_mastra_conv_session ON mastra_conversations(session_id)
-    `);
+    `)
 
     await db.execute(`
       CREATE INDEX IF NOT EXISTS idx_mastra_conv_agent ON mastra_conversations(agent_id)
-    `);
+    `)
 
     await db.execute(`
       CREATE INDEX IF NOT EXISTS idx_mastra_conv_created ON mastra_conversations(created_at)
-    `);
+    `)
 
     await db.execute(`
       CREATE INDEX IF NOT EXISTS idx_mastra_exec_session ON mastra_executions(session_id)
-    `);
+    `)
 
     await db.execute(`
       CREATE INDEX IF NOT EXISTS idx_mastra_exec_agent ON mastra_executions(agent_id)
-    `);
+    `)
 
     await db.execute(`
       CREATE INDEX IF NOT EXISTS idx_mastra_session_agent ON mastra_sessions(agent_id)
-    `);
+    `)
 
-    console.log('✅ Mastra storage tables initialized successfully');
+    console.log('✅ Mastra storage tables initialized successfully')
   } catch (error) {
-    console.error('❌ Failed to initialize Mastra storage:', error);
-    throw error;
+    console.error('❌ Failed to initialize Mastra storage:', error)
+    throw error
   }
 }
 
@@ -126,8 +126,8 @@ export async function initializeMastraStorage() {
 export async function saveConversationMessage(
   message: Omit<ConversationMessage, 'id' | 'createdAt'>
 ) {
-  const id = uuidv4();
-  const now = new Date().toISOString();
+  const id = uuidv4()
+  const now = new Date().toISOString()
 
   try {
     await db.execute({
@@ -145,12 +145,12 @@ export async function saveConversationMessage(
         message.metadata ? JSON.stringify(message.metadata) : null,
         now,
       ],
-    });
+    })
 
-    return { id, ...message, createdAt: new Date(now) };
+    return { id, ...message, createdAt: new Date(now) }
   } catch (error) {
-    console.error('Failed to save conversation message:', error);
-    throw error;
+    console.error('Failed to save conversation message:', error)
+    throw error
   }
 }
 
@@ -166,7 +166,7 @@ export async function getConversationHistory(sessionId: string) {
         ORDER BY created_at ASC
       `,
       args: [sessionId],
-    });
+    })
 
     return result.rows.map(row => ({
       id: row.id,
@@ -176,10 +176,10 @@ export async function getConversationHistory(sessionId: string) {
       content: row.content,
       metadata: row.metadata ? JSON.parse(row.metadata as string) : undefined,
       createdAt: new Date(row.created_at as string),
-    })) as ConversationMessage[];
+    })) as ConversationMessage[]
   } catch (error) {
-    console.error('Failed to get conversation history:', error);
-    throw error;
+    console.error('Failed to get conversation history:', error)
+    throw error
   }
 }
 
@@ -187,8 +187,8 @@ export async function getConversationHistory(sessionId: string) {
  * 记录执行日志
  */
 export async function logExecution(execution: Omit<ExecutionLog, 'id' | 'createdAt'>) {
-  const id = uuidv4();
-  const now = new Date().toISOString();
+  const id = uuidv4()
+  const now = new Date().toISOString()
 
   try {
     await db.execute({
@@ -209,12 +209,12 @@ export async function logExecution(execution: Omit<ExecutionLog, 'id' | 'created
         execution.duration,
         now,
       ],
-    });
+    })
 
-    return { id, ...execution, createdAt: new Date(now) };
+    return { id, ...execution, createdAt: new Date(now) }
   } catch (error) {
-    console.error('Failed to log execution:', error);
-    throw error;
+    console.error('Failed to log execution:', error)
+    throw error
   }
 }
 
@@ -230,7 +230,7 @@ export async function getExecutionLogs(sessionId: string) {
         ORDER BY created_at DESC
       `,
       args: [sessionId],
-    });
+    })
 
     return result.rows.map(row => ({
       id: row.id,
@@ -243,10 +243,10 @@ export async function getExecutionLogs(sessionId: string) {
       error: row.error,
       duration: row.duration,
       createdAt: new Date(row.created_at as string),
-    })) as ExecutionLog[];
+    })) as ExecutionLog[]
   } catch (error) {
-    console.error('Failed to get execution logs:', error);
-    throw error;
+    console.error('Failed to get execution logs:', error)
+    throw error
   }
 }
 
@@ -258,8 +258,8 @@ export async function createSession(
   userId?: string,
   metadata?: Record<string, any>
 ) {
-  const id = uuidv4();
-  const now = new Date().toISOString();
+  const id = uuidv4()
+  const now = new Date().toISOString()
 
   try {
     await db.execute({
@@ -276,12 +276,12 @@ export async function createSession(
         metadata ? JSON.stringify(metadata) : null,
         now,
       ],
-    });
+    })
 
-    return { id, agentId, userId, status: 'active', metadata, createdAt: new Date(now) };
+    return { id, agentId, userId, status: 'active', metadata, createdAt: new Date(now) }
   } catch (error) {
-    console.error('Failed to create session:', error);
-    throw error;
+    console.error('Failed to create session:', error)
+    throw error
   }
 }
 
@@ -289,7 +289,7 @@ export async function createSession(
  * 关闭会话
  */
 export async function closeSession(sessionId: string) {
-  const now = new Date().toISOString();
+  const now = new Date().toISOString()
 
   try {
     await db.execute({
@@ -299,12 +299,12 @@ export async function closeSession(sessionId: string) {
         WHERE id = ?
       `,
       args: ['closed', now, sessionId],
-    });
+    })
 
-    return { sessionId, status: 'closed', closedAt: new Date(now) };
+    return { sessionId, status: 'closed', closedAt: new Date(now) }
   } catch (error) {
-    console.error('Failed to close session:', error);
-    throw error;
+    console.error('Failed to close session:', error)
+    throw error
   }
 }
 
@@ -316,13 +316,13 @@ export async function getSession(sessionId: string) {
     const result = await db.execute({
       sql: `SELECT * FROM mastra_sessions WHERE id = ?`,
       args: [sessionId],
-    });
+    })
 
     if (result.rows.length === 0) {
-      return null;
+      return null
     }
 
-    const row = result.rows[0];
+    const row = result.rows[0]
     return {
       id: row.id,
       agentId: row.agent_id,
@@ -331,10 +331,10 @@ export async function getSession(sessionId: string) {
       metadata: row.metadata ? JSON.parse(row.metadata as string) : undefined,
       createdAt: new Date(row.created_at as string),
       closedAt: row.closed_at ? new Date(row.closed_at as string) : undefined,
-    } as AgentSession;
+    } as AgentSession
   } catch (error) {
-    console.error('Failed to get session:', error);
-    throw error;
+    console.error('Failed to get session:', error)
+    throw error
   }
 }
 
@@ -350,7 +350,7 @@ export async function getAgentSessions(agentId: string, status: 'active' | 'clos
         ORDER BY created_at DESC
       `,
       args: [agentId, status],
-    });
+    })
 
     return result.rows.map(row => ({
       id: row.id,
@@ -360,9 +360,9 @@ export async function getAgentSessions(agentId: string, status: 'active' | 'clos
       metadata: row.metadata ? JSON.parse(row.metadata as string) : undefined,
       createdAt: new Date(row.created_at as string),
       closedAt: row.closed_at ? new Date(row.closed_at as string) : undefined,
-    })) as AgentSession[];
+    })) as AgentSession[]
   } catch (error) {
-    console.error('Failed to get agent sessions:', error);
-    throw error;
+    console.error('Failed to get agent sessions:', error)
+    throw error
   }
 }

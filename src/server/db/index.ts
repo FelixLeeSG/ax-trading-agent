@@ -1,13 +1,13 @@
-import { createClient } from '@libsql/client';
-import { initializeMastraStorage } from '../mastra/storage';
+import { createClient } from '@libsql/client'
+import { initializeMastraStorage } from '../mastra/storage'
 
-const url = process.env.TURSO_CONNECTION_URL || 'file:local.db';
-const authToken = process.env.TURSO_AUTH_TOKEN;
+const url = process.env.TURSO_CONNECTION_URL || 'file:local.db'
+const authToken = process.env.TURSO_AUTH_TOKEN
 
 export const db = createClient({
   url,
   ...(authToken && { authToken }),
-});
+})
 
 // Initialize database schema
 export async function initializeDatabase() {
@@ -40,7 +40,7 @@ export async function initializeDatabase() {
         closed_at DATETIME,
         created_by TEXT
       )
-    `);
+    `)
 
     await db.execute(`
       CREATE TABLE IF NOT EXISTS orders (
@@ -57,7 +57,7 @@ export async function initializeDatabase() {
         updated_at DATETIME NOT NULL,
         FOREIGN KEY (strategy_id) REFERENCES strategies(id)
       )
-    `);
+    `)
 
     await db.execute(`
       CREATE TABLE IF NOT EXISTS trading_logs (
@@ -69,36 +69,36 @@ export async function initializeDatabase() {
         created_at DATETIME NOT NULL,
         FOREIGN KEY (strategy_id) REFERENCES strategies(id)
       )
-    `);
+    `)
 
     await db.execute(`
       CREATE INDEX IF NOT EXISTS idx_strategies_status ON strategies(status)
-    `);
+    `)
 
     await db.execute(`
       CREATE INDEX IF NOT EXISTS idx_strategies_symbol ON strategies(symbol)
-    `);
+    `)
 
     await db.execute(`
       CREATE INDEX IF NOT EXISTS idx_strategies_created_at ON strategies(created_at)
-    `);
+    `)
 
     await db.execute(`
       CREATE INDEX IF NOT EXISTS idx_orders_strategy_id ON orders(strategy_id)
-    `);
+    `)
 
     await db.execute(`
       CREATE INDEX IF NOT EXISTS idx_trading_logs_strategy_id ON trading_logs(strategy_id)
-    `);
+    `)
 
-    console.log('✅ Trading tables initialized successfully');
+    console.log('✅ Trading tables initialized successfully')
 
     // Initialize Mastra storage tables
-    await initializeMastraStorage();
+    await initializeMastraStorage()
 
-    console.log('✅ Database initialized successfully');
+    console.log('✅ Database initialized successfully')
   } catch (error) {
-    console.error('❌ Failed to initialize database:', error);
-    throw error;
+    console.error('❌ Failed to initialize database:', error)
+    throw error
   }
 }

@@ -1,16 +1,16 @@
-'use client';
+'use client'
 
-import { useState, useRef, useEffect } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import Link from 'next/link';
-import { trpc } from '@/trpc/react';
+import { useState, useRef, useEffect } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import Link from 'next/link'
+import { trpc } from '@/trpc/react'
 
 interface Message {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-  timestamp: Date;
-  isStreaming?: boolean;
+  id: string
+  role: 'user' | 'assistant'
+  content: string
+  timestamp: Date
+  isStreaming?: boolean
 }
 
 // 独立的订阅组件 - 每次新消息都会重新挂载
@@ -21,79 +21,79 @@ function StreamSubscriber({
   onDone,
   onError,
 }: {
-  input: { message: string; sessionId: string };
-  messageId: string;
-  onChunk: (messageId: string, content: string) => void;
-  onDone: (messageId: string) => void;
-  onError: (messageId: string, error: unknown) => void;
+  input: { message: string; sessionId: string }
+  messageId: string
+  onChunk: (messageId: string, content: string) => void
+  onDone: (messageId: string) => void
+  onError: (messageId: string, error: unknown) => void
 }) {
   trpc.chat.streamMessage.useSubscription(input, {
     onStarted: () => {
-      console.log('🚀 Subscription started for message:', messageId);
+      console.log('🚀 Subscription started for message:', messageId)
     },
     onData: data => {
-      console.log('📥 Received data:', data);
+      console.log('📥 Received data:', data)
 
       if (data.type === 'chunk') {
-        onChunk(messageId, data.content);
+        onChunk(messageId, data.content)
       } else if (data.type === 'done') {
-        onDone(messageId);
+        onDone(messageId)
       }
     },
     onError: error => {
-      console.error('❌ Subscription error:', error);
-      onError(messageId, error);
+      console.error('❌ Subscription error:', error)
+      onError(messageId, error)
     },
-  });
+  })
 
-  return null;
+  return null
 }
 
 export default function ChatStreamPage() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [inputValue, setInputValue] = useState('');
-  const [sessionId, setSessionId] = useState<string>('');
-  const [isStreaming, setIsStreaming] = useState(false);
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const [messages, setMessages] = useState<Message[]>([])
+  const [inputValue, setInputValue] = useState('')
+  const [sessionId, setSessionId] = useState<string>('')
+  const [isStreaming, setIsStreaming] = useState(false)
   const [activeSubscription, setActiveSubscription] = useState<{
-    input: { message: string; sessionId: string };
-    messageId: string;
-  } | null>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+    input: { message: string; sessionId: string }
+    messageId: string
+  } | null>(null)
+  const messagesEndRef = useRef<HTMLDivElement>(null)
 
   // 初始化 sessionId：从 URL 获取或自动生成
   useEffect(() => {
-    const urlSessionId = searchParams.get('sessionId');
-    let activeSessionId = urlSessionId || '';
+    const urlSessionId = searchParams.get('sessionId')
+    let activeSessionId = urlSessionId || ''
 
     if (!activeSessionId) {
       // 生成新的 sessionId 并更新 URL
-      activeSessionId = crypto.randomUUID();
-      router.push(`/chat-stream?sessionId=${activeSessionId}`);
+      activeSessionId = crypto.randomUUID()
+      router.push(`/chat-stream?sessionId=${activeSessionId}`)
     }
 
-    setSessionId(activeSessionId);
-  }, [searchParams, router]);
+    setSessionId(activeSessionId)
+  }, [searchParams, router])
 
   const handleChunk = (messageId: string, content: string) => {
-    console.log('📝 Handling chunk for:', messageId, content);
+    console.log('📝 Handling chunk for:', messageId, content)
     setMessages(prev =>
       prev.map(msg => (msg.id === messageId ? { ...msg, content: msg.content + content } : msg))
-    );
-  };
+    )
+  }
 
   const handleDone = (messageId: string) => {
-    console.log('✅ Stream done for:', messageId);
+    console.log('✅ Stream done for:', messageId)
     setMessages(prev =>
       prev.map(msg => (msg.id === messageId ? { ...msg, isStreaming: false } : msg))
-    );
-    setIsStreaming(false);
-    setActiveSubscription(null);
-  };
+    )
+    setIsStreaming(false)
+    setActiveSubscription(null)
+  }
 
   const handleError = (messageId: string, error: unknown) => {
-    console.error('❌ Error for:', messageId, error);
+    console.error('❌ Error for:', messageId, error)
     setMessages(prev =>
       prev.map(msg =>
         msg.id === messageId
@@ -104,38 +104,38 @@ export default function ChatStreamPage() {
             }
           : msg
       )
-    );
-    setIsStreaming(false);
-    setActiveSubscription(null);
-  };
+    )
+    setIsStreaming(false)
+    setActiveSubscription(null)
+  }
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }
 
   useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
+    scrollToBottom()
+  }, [messages])
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+    e.preventDefault()
 
-    if (!inputValue.trim() || isStreaming) return;
+    if (!inputValue.trim() || isStreaming) return
 
     const userMessage: Message = {
       id: crypto.randomUUID(),
       role: 'user',
       content: inputValue,
       timestamp: new Date(),
-    };
+    }
 
-    setMessages(prev => [...prev, userMessage]);
-    const currentInput = inputValue;
-    setInputValue('');
-    setIsStreaming(true);
+    setMessages(prev => [...prev, userMessage])
+    const currentInput = inputValue
+    setInputValue('')
+    setIsStreaming(true)
 
     // 创建一个空的助手消息
-    const assistantMessageId = crypto.randomUUID();
+    const assistantMessageId = crypto.randomUUID()
 
     const assistantMessage: Message = {
       id: assistantMessageId,
@@ -143,9 +143,9 @@ export default function ChatStreamPage() {
       content: '',
       timestamp: new Date(),
       isStreaming: true,
-    };
+    }
 
-    setMessages(prev => [...prev, assistantMessage]);
+    setMessages(prev => [...prev, assistantMessage])
 
     // 触发 tRPC subscription - 使用独立组件
     setActiveSubscription({
@@ -154,8 +154,8 @@ export default function ChatStreamPage() {
         sessionId,
       },
       messageId: assistantMessageId,
-    });
-  };
+    })
+  }
 
   return (
     <div className="flex h-screen flex-col bg-gray-50">
@@ -259,5 +259,5 @@ export default function ChatStreamPage() {
         </form>
       </div>
     </div>
-  );
+  )
 }

@@ -1,10 +1,10 @@
-import { Agent } from '@mastra/core/agent';
-import { Memory } from '@mastra/memory';
-import { createTool } from '@mastra/core/tools';
-import { z } from 'zod';
-import TradingBot from '../../services/trading-bot';
+import { Agent } from '@mastra/core/agent'
+import { Memory } from '@mastra/memory'
+import { createTool } from '@mastra/core/tools'
+import { z } from 'zod'
+import TradingBot from '../../services/trading-bot'
 
-const tradingBot = TradingBot.getInstance();
+const tradingBot = TradingBot.getInstance()
 
 // Tool definitions for trading operations
 const openLongTool = createTool({
@@ -32,7 +32,7 @@ const openLongTool = createTool({
         takeProfitPrice,
         stopLossPrice,
         expireAt,
-      } = input;
+      } = input
       const result = await tradingBot.openLong({
         symbol,
         amountUsdt,
@@ -43,20 +43,20 @@ const openLongTool = createTool({
         stopLossPrice,
         expireAt,
         idempotencyKey: crypto.randomUUID(),
-      });
+      })
       return {
         success: true,
         data: result,
         message: `Successfully opened long position on ${symbol}`,
-      };
+      }
     } catch (error) {
       return {
         success: false,
         error: error instanceof Error ? error.message : 'Unknown error',
-      };
+      }
     }
   },
-});
+})
 
 const openShortTool = createTool({
   id: 'open_short',
@@ -83,7 +83,7 @@ const openShortTool = createTool({
         takeProfitPrice,
         stopLossPrice,
         expireAt,
-      } = input;
+      } = input
       const result = await tradingBot.openShort({
         symbol,
         amountUsdt,
@@ -94,20 +94,20 @@ const openShortTool = createTool({
         stopLossPrice,
         expireAt,
         idempotencyKey: crypto.randomUUID(),
-      });
+      })
       return {
         success: true,
         data: result,
         message: `Successfully opened short position on ${symbol}`,
-      };
+      }
     } catch (error) {
       return {
         success: false,
         error: error instanceof Error ? error.message : 'Unknown error',
-      };
+      }
     }
   },
-});
+})
 
 const closePositionTool = createTool({
   id: 'close_position',
@@ -121,7 +121,7 @@ const closePositionTool = createTool({
   }),
   execute: async (input: any) => {
     try {
-      const { strategyId, closeType, closePrice, closeRatio, reason } = input;
+      const { strategyId, closeType, closePrice, closeRatio, reason } = input
       const result = await tradingBot.closePosition({
         strategyId,
         closeType,
@@ -129,20 +129,20 @@ const closePositionTool = createTool({
         closeRatio,
         reason,
         idempotencyKey: crypto.randomUUID(),
-      });
+      })
       return {
         success: true,
         data: result,
         message: `Successfully closed position ${strategyId}`,
-      };
+      }
     } catch (error) {
       return {
         success: false,
         error: error instanceof Error ? error.message : 'Unknown error',
-      };
+      }
     }
   },
-});
+})
 
 const getStrategyTool = createTool({
   id: 'get_strategy',
@@ -152,20 +152,20 @@ const getStrategyTool = createTool({
   }),
   execute: async (input: any) => {
     try {
-      const { strategyId } = input;
-      const strategy = tradingBot.getStrategy(strategyId);
+      const { strategyId } = input
+      const strategy = tradingBot.getStrategy(strategyId)
       return {
         success: true,
         data: strategy,
-      };
+      }
     } catch (error) {
       return {
         success: false,
         error: error instanceof Error ? error.message : 'Unknown error',
-      };
+      }
     }
   },
-});
+})
 
 const listStrategiesTool = createTool({
   id: 'list_strategies',
@@ -179,24 +179,24 @@ const listStrategiesTool = createTool({
   }),
   execute: async (input: any) => {
     try {
-      const { status, symbol } = input;
+      const { status, symbol } = input
       const strategies = tradingBot.listStrategies({
         status,
         symbol,
-      });
+      })
       return {
         success: true,
         data: strategies,
         count: strategies.length,
-      };
+      }
     } catch (error) {
       return {
         success: false,
         error: error instanceof Error ? error.message : 'Unknown error',
-      };
+      }
     }
   },
-});
+})
 
 const getPortfolioSummaryTool = createTool({
   id: 'get_portfolio_summary',
@@ -205,7 +205,7 @@ const getPortfolioSummaryTool = createTool({
   inputSchema: z.object({}),
   execute: async () => {
     try {
-      const strategies = tradingBot.listStrategies();
+      const strategies = tradingBot.listStrategies()
 
       const summary = {
         totalStrategies: strategies.length,
@@ -216,7 +216,7 @@ const getPortfolioSummaryTool = createTool({
         totalUnrealizedPnl: strategies.reduce((sum, s) => sum + s.unrealizedPnl, 0),
         totalFees: strategies.reduce((sum, s) => sum + s.entryFee + s.exitFee + s.fundingFee, 0),
         bySymbol: {} as Record<string, any>,
-      };
+      }
 
       // Group by symbol
       for (const strategy of strategies) {
@@ -226,28 +226,28 @@ const getPortfolioSummaryTool = createTool({
             active: 0,
             realizedPnl: 0,
             unrealizedPnl: 0,
-          };
+          }
         }
-        summary.bySymbol[strategy.symbol].count++;
+        summary.bySymbol[strategy.symbol].count++
         if (strategy.status === 'active') {
-          summary.bySymbol[strategy.symbol].active++;
+          summary.bySymbol[strategy.symbol].active++
         }
-        summary.bySymbol[strategy.symbol].realizedPnl += strategy.realizedPnl;
-        summary.bySymbol[strategy.symbol].unrealizedPnl += strategy.unrealizedPnl;
+        summary.bySymbol[strategy.symbol].realizedPnl += strategy.realizedPnl
+        summary.bySymbol[strategy.symbol].unrealizedPnl += strategy.unrealizedPnl
       }
 
       return {
         success: true,
         data: summary,
-      };
+      }
     } catch (error) {
       return {
         success: false,
         error: error instanceof Error ? error.message : 'Unknown error',
-      };
+      }
     }
   },
-});
+})
 
 const getMarketDataTool = createTool({
   id: 'get_market_data',
@@ -262,24 +262,24 @@ const getMarketDataTool = createTool({
       ),
   }),
   execute: async input => {
-    console.log('input', input.context);
+    console.log('input', input.context)
     try {
-      const { symbol = 'BTC-USDC' } = input.context;
-      const marketData = await tradingBot.getMarketData(symbol);
+      const { symbol = 'BTC-USDC' } = input.context
+      const marketData = await tradingBot.getMarketData(symbol)
       return {
         success: true,
         data: marketData,
         count: Array.isArray(marketData) ? marketData.length : 1,
-      };
+      }
     } catch (error) {
-      console.log('error', error);
+      console.log('error', error)
       return {
         success: false,
         error: error instanceof Error ? error.message : 'Unknown error',
-      };
+      }
     }
   },
-});
+})
 
 export const tradingAgent = new Agent({
   name: 'trading-agent',
@@ -320,4 +320,4 @@ Portfolio Management:
       lastMessages: 20, // 记住最后 20 条消息
     },
   }),
-});
+})

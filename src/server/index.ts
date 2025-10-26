@@ -1,14 +1,14 @@
-import { MastraService } from './mastra';
-import { initializeDatabase } from './db';
+import { MastraService } from './mastra'
+import { initializeDatabase } from './db'
 
 export async function server() {
   // Initialize database
   try {
-    await initializeDatabase();
+    await initializeDatabase()
   } catch (error) {
-    console.error('Failed to initialize database:', error);
+    console.error('Failed to initialize database:', error)
   }
 
   // Initialize Mastra
-  MastraService._getInstance();
+  MastraService._getInstance()
 }

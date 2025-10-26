@@ -1,38 +1,38 @@
-'use client';
+'use client'
 
-import { useState, useRef, useEffect } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { trpc } from '@/trpc/react';
-import Link from 'next/link';
+import { useState, useRef, useEffect } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { trpc } from '@/trpc/react'
+import Link from 'next/link'
 
 interface Message {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-  timestamp: Date;
+  id: string
+  role: 'user' | 'assistant'
+  content: string
+  timestamp: Date
 }
 
 export default function ChatPage() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [inputValue, setInputValue] = useState('');
-  const [sessionId, setSessionId] = useState<string>('');
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const [messages, setMessages] = useState<Message[]>([])
+  const [inputValue, setInputValue] = useState('')
+  const [sessionId, setSessionId] = useState<string>('')
+  const messagesEndRef = useRef<HTMLDivElement>(null)
 
   // 初始化 sessionId：从 URL 获取或自动生成
   useEffect(() => {
-    const urlSessionId = searchParams.get('sessionId');
-    let activeSessionId = urlSessionId || '';
+    const urlSessionId = searchParams.get('sessionId')
+    let activeSessionId = urlSessionId || ''
 
     if (!activeSessionId) {
       // 生成新的 sessionId 并更新 URL
-      activeSessionId = crypto.randomUUID();
-      router.push(`/chat?sessionId=${activeSessionId}`);
+      activeSessionId = crypto.randomUUID()
+      router.push(`/chat?sessionId=${activeSessionId}`)
     }
 
-    setSessionId(activeSessionId);
-  }, [searchParams, router]);
+    setSessionId(activeSessionId)
+  }, [searchParams, router])
 
   const sendMessageMutation = trpc.chat.sendMessage.useMutation({
     onSuccess: data => {
@@ -44,42 +44,42 @@ export default function ChatPage() {
           content: data.message,
           timestamp: new Date(data.timestamp),
         },
-      ]);
+      ])
     },
     onError: error => {
-      console.error('发送消息失败:', error);
-      alert('发送消息失败，请重试');
+      console.error('发送消息失败:', error)
+      alert('发送消息失败，请重试')
     },
-  });
+  })
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }
 
   useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
+    scrollToBottom()
+  }, [messages])
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+    e.preventDefault()
 
-    if (!inputValue.trim()) return;
+    if (!inputValue.trim()) return
 
     const userMessage: Message = {
       id: crypto.randomUUID(),
       role: 'user',
       content: inputValue,
       timestamp: new Date(),
-    };
+    }
 
-    setMessages(prev => [...prev, userMessage]);
-    setInputValue('');
+    setMessages(prev => [...prev, userMessage])
+    setInputValue('')
 
     sendMessageMutation.mutate({
       message: inputValue,
       sessionId,
-    });
-  };
+    })
+  }
 
   return (
     <div className="flex h-screen flex-col bg-gray-50">
@@ -185,5 +185,5 @@ export default function ChatPage() {
         </form>
       </div>
     </div>
-  );
+  )
 }

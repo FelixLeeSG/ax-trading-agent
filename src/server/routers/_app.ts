@@ -1,8 +1,8 @@
-import { router } from '../../trpc/trpc';
-import { exampleRouter } from './example';
-import { chatRouter } from './chat';
-import { tradingRouter } from './trading';
-import { tradingChatRouter } from './trading-chat';
+import { router } from '../../trpc/trpc'
+import { exampleRouter } from './example'
+import { chatRouter } from './chat'
+import { tradingRouter } from './trading'
+import { tradingChatRouter } from './trading-chat'
 
 /**
  * 主路由器
@@ -14,7 +14,7 @@ export const appRouter = router({
   trading: tradingRouter,
   tradingChat: tradingChatRouter,
   // 在这里添加更多路由
-});
+})
 
 // 导出类型定义供客户端使用
-export type AppRouter = typeof appRouter;
+export type AppRouter = typeof appRouter

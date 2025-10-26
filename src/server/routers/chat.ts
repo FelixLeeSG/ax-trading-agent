@@ -1,6 +1,6 @@
-import { z } from 'zod';
-import { router, publicProcedure } from '../../trpc/trpc';
-import { mastra } from '../mastra';
+import { z } from 'zod'
+import { router, publicProcedure } from '../../trpc/trpc'
+import { mastra } from '../mastra'
 
 /**
  * 聊天路由 - 集成 Mastra 原生会话管理
@@ -17,10 +17,10 @@ export const chatRouter = router({
       })
     )
     .mutation(async ({ input }) => {
-      const agent = mastra.getAgent('chatAgent');
+      const agent = mastra.getAgent('chatAgent')
 
       if (!agent) {
-        throw new Error('Chat agent not found');
+        throw new Error('Chat agent not found')
       }
 
       try {
@@ -31,16 +31,16 @@ export const chatRouter = router({
             thread: input.sessionId,
             resource: input.userId || 'default-user',
           },
-        });
+        })
 
         return {
           message: response.text,
           sessionId: input.sessionId,
           timestamp: new Date(),
-        };
+        }
       } catch (error) {
-        console.error('❌ Chat agent error:', error);
-        throw error;
+        console.error('❌ Chat agent error:', error)
+        throw error
       }
     }),
 
@@ -54,12 +54,12 @@ export const chatRouter = router({
       })
     )
     .subscription(async function* ({ input }) {
-      console.log('🎯 Chat subscription started for:', input.message);
+      console.log('🎯 Chat subscription started for:', input.message)
 
-      const agent = mastra.getAgent('chatAgent');
+      const agent = mastra.getAgent('chatAgent')
 
       if (!agent) {
-        throw new Error('Chat agent not found');
+        throw new Error('Chat agent not found')
       }
 
       try {
@@ -69,40 +69,40 @@ export const chatRouter = router({
             thread: input.sessionId,
             resource: input.userId || 'default-user',
           },
-        });
+        })
 
-        console.log('📡 Stream obtained, starting to read...');
+        console.log('📡 Stream obtained, starting to read...')
 
-        let fullText = '';
-        let chunkCount = 0;
+        let fullText = ''
+        let chunkCount = 0
 
         for await (const chunk of stream.textStream) {
-          chunkCount++;
-          fullText += chunk;
-          console.log(`📤 Yielding chunk #${chunkCount}:`, chunk);
+          chunkCount++
+          fullText += chunk
+          console.log(`📤 Yielding chunk #${chunkCount}:`, chunk)
 
           yield {
             type: 'chunk' as const,
             content: chunk,
             sessionId: input.sessionId,
-          };
+          }
         }
 
         console.log(
           `✅ Stream complete. Total chunks: ${chunkCount}, Full text length: ${fullText.length}`
-        );
+        )
 
         // 发送完成信号
         yield {
           type: 'done' as const,
           content: fullText,
           sessionId: input.sessionId,
-        };
+        }
 
-        console.log('🏁 Chat subscription completed');
+        console.log('🏁 Chat subscription completed')
       } catch (error) {
-        console.error('❌ Chat subscription error:', error);
-        throw error;
+        console.error('❌ Chat subscription error:', error)
+        throw error
       }
     }),
-});
+})

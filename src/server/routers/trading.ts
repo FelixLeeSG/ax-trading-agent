@@ -1,16 +1,16 @@
-import { z } from 'zod';
-import { router, publicProcedure } from '../../trpc/trpc';
-import TradingBot from '../services/trading-bot';
-import { StrategyRepository, OrderRepository, TradingLogRepository } from '../db/repository';
+import { z } from 'zod'
+import { router, publicProcedure } from '../../trpc/trpc'
+import TradingBot from '../services/trading-bot'
+import { StrategyRepository, OrderRepository, TradingLogRepository } from '../db/repository'
 import {
   createSession,
   getSession,
   logExecution,
   closeSession,
   saveConversationMessage,
-} from '../mastra/storage';
+} from '../mastra/storage'
 
-const tradingBot = TradingBot.getInstance();
+const tradingBot = TradingBot.getInstance()
 
 /**
  * Trading Router - 提供交易操作，集成 Mastra 持久化存储
@@ -25,8 +25,8 @@ export const tradingRouter = router({
       })
     )
     .mutation(async ({ input }) => {
-      const session = await createSession('trading-agent', input.userId, input.metadata);
-      return session;
+      const session = await createSession('trading-agent', input.userId, input.metadata)
+      return session
     }),
 
   // Open Long Position
@@ -45,26 +45,26 @@ export const tradingRouter = router({
       })
     )
     .mutation(async ({ input }) => {
-      const { sessionId: inputSessionId, ...params } = input;
-      const idempotencyKey = crypto.randomUUID();
-      const startTime = Date.now();
+      const { sessionId: inputSessionId, ...params } = input
+      const idempotencyKey = crypto.randomUUID()
+      const startTime = Date.now()
 
       // 创建或使用现有会话
-      let sessionId = inputSessionId;
+      let sessionId = inputSessionId
       if (!sessionId) {
-        const session = await createSession('trading-agent');
-        sessionId = session.id;
+        const session = await createSession('trading-agent')
+        sessionId = session.id
       }
 
       try {
         const result = await tradingBot.openLong({
           ...params,
           idempotencyKey,
-        });
+        })
 
         // Save to database
-        const strategy = tradingBot.getStrategy(result.strategyId);
-        await StrategyRepository.create(strategy);
+        const strategy = tradingBot.getStrategy(result.strategyId)
+        await StrategyRepository.create(strategy)
 
         // 记录交易日志
         await TradingLogRepository.create({
@@ -76,10 +76,10 @@ export const tradingRouter = router({
             amountUsdt: params.amountUsdt,
             leverage: params.leverage,
           },
-        });
+        })
 
         // 记录执行日志
-        const duration = Date.now() - startTime;
+        const duration = Date.now() - startTime
         await logExecution({
           agentId: 'trading-agent',
           sessionId,
@@ -88,12 +88,12 @@ export const tradingRouter = router({
           input: params,
           output: result,
           duration,
-        });
+        })
 
-        return { ...result, sessionId };
+        return { ...result, sessionId }
       } catch (error) {
         // 记录错误
-        const duration = Date.now() - startTime;
+        const duration = Date.now() - startTime
         await logExecution({
           agentId: 'trading-agent',
           sessionId,
@@ -102,8 +102,8 @@ export const tradingRouter = router({
           input: params,
           error: error instanceof Error ? error.message : 'Unknown error',
           duration,
-        });
-        throw error;
+        })
+        throw error
       }
     }),
 
@@ -123,26 +123,26 @@ export const tradingRouter = router({
       })
     )
     .mutation(async ({ input }) => {
-      const { sessionId: inputSessionId, ...params } = input;
-      const idempotencyKey = crypto.randomUUID();
-      const startTime = Date.now();
+      const { sessionId: inputSessionId, ...params } = input
+      const idempotencyKey = crypto.randomUUID()
+      const startTime = Date.now()
 
       // 创建或使用现有会话
-      let sessionId = inputSessionId;
+      let sessionId = inputSessionId
       if (!sessionId) {
-        const session = await createSession('trading-agent');
-        sessionId = session.id;
+        const session = await createSession('trading-agent')
+        sessionId = session.id
       }
 
       try {
         const result = await tradingBot.openShort({
           ...params,
           idempotencyKey,
-        });
+        })
 
         // Save to database
-        const strategy = tradingBot.getStrategy(result.strategyId);
-        await StrategyRepository.create(strategy);
+        const strategy = tradingBot.getStrategy(result.strategyId)
+        await StrategyRepository.create(strategy)
 
         // 记录交易日志
         await TradingLogRepository.create({
@@ -154,10 +154,10 @@ export const tradingRouter = router({
             amountUsdt: params.amountUsdt,
             leverage: params.leverage,
           },
-        });
+        })
 
         // 记录执行日志
-        const duration = Date.now() - startTime;
+        const duration = Date.now() - startTime
         await logExecution({
           agentId: 'trading-agent',
           sessionId,
@@ -166,12 +166,12 @@ export const tradingRouter = router({
           input: params,
           output: result,
           duration,
-        });
+        })
 
-        return { ...result, sessionId };
+        return { ...result, sessionId }
       } catch (error) {
         // 记录错误
-        const duration = Date.now() - startTime;
+        const duration = Date.now() - startTime
         await logExecution({
           agentId: 'trading-agent',
           sessionId,
@@ -180,8 +180,8 @@ export const tradingRouter = router({
           input: params,
           error: error instanceof Error ? error.message : 'Unknown error',
           duration,
-        });
-        throw error;
+        })
+        throw error
       }
     }),
 
@@ -198,25 +198,25 @@ export const tradingRouter = router({
       })
     )
     .mutation(async ({ input }) => {
-      const { sessionId: inputSessionId, ...params } = input;
-      const startTime = Date.now();
+      const { sessionId: inputSessionId, ...params } = input
+      const startTime = Date.now()
 
       // 创建或使用现有会话
-      let sessionId = inputSessionId;
+      let sessionId = inputSessionId
       if (!sessionId) {
-        const session = await createSession('trading-agent');
-        sessionId = session.id;
+        const session = await createSession('trading-agent')
+        sessionId = session.id
       }
 
       try {
         const result = await tradingBot.closePosition({
           ...params,
           idempotencyKey: crypto.randomUUID(),
-        });
+        })
 
         // Update database
-        const strategy = tradingBot.getStrategy(result.strategyId);
-        await StrategyRepository.update(strategy);
+        const strategy = tradingBot.getStrategy(result.strategyId)
+        await StrategyRepository.update(strategy)
 
         // 记录交易日志
         await TradingLogRepository.create({
@@ -228,10 +228,10 @@ export const tradingRouter = router({
             closeRatio: params.closeRatio,
             reason: params.reason,
           },
-        });
+        })
 
         // 记录执行日志
-        const duration = Date.now() - startTime;
+        const duration = Date.now() - startTime
         await logExecution({
           agentId: 'trading-agent',
           sessionId,
@@ -240,12 +240,12 @@ export const tradingRouter = router({
           input: params,
           output: result,
           duration,
-        });
+        })
 
-        return { ...result, sessionId };
+        return { ...result, sessionId }
       } catch (error) {
         // 记录错误
-        const duration = Date.now() - startTime;
+        const duration = Date.now() - startTime
         await logExecution({
           agentId: 'trading-agent',
           sessionId,
@@ -254,8 +254,8 @@ export const tradingRouter = router({
           input: params,
           error: error instanceof Error ? error.message : 'Unknown error',
           duration,
-        });
-        throw error;
+        })
+        throw error
       }
     }),
 
@@ -268,9 +268,9 @@ export const tradingRouter = router({
     )
     .query(({ input }) => {
       try {
-        return tradingBot.getStrategy(input.strategyId);
+        return tradingBot.getStrategy(input.strategyId)
       } catch (error) {
-        throw new Error('Strategy not found');
+        throw new Error('Strategy not found')
       }
     }),
 
@@ -286,12 +286,12 @@ export const tradingRouter = router({
       return tradingBot.listStrategies({
         status: input.status,
         symbol: input.symbol,
-      });
+      })
     }),
 
   // Get Portfolio Summary
   getPortfolioSummary: publicProcedure.query(() => {
-    const strategies = tradingBot.listStrategies();
+    const strategies = tradingBot.listStrategies()
 
     const summary = {
       totalStrategies: strategies.length,
@@ -302,7 +302,7 @@ export const tradingRouter = router({
       totalUnrealizedPnl: strategies.reduce((sum, s) => sum + s.unrealizedPnl, 0),
       totalFees: strategies.reduce((sum, s) => sum + s.entryFee + s.exitFee + s.fundingFee, 0),
       bySymbol: {} as Record<string, any>,
-    };
+    }
 
     // Group by symbol
     for (const strategy of strategies) {
@@ -312,16 +312,16 @@ export const tradingRouter = router({
           active: 0,
           totalPnl: 0,
           totalUnrealizedPnl: 0,
-        };
+        }
       }
-      summary.bySymbol[strategy.symbol].count++;
+      summary.bySymbol[strategy.symbol].count++
       if (strategy.status === 'active') {
-        summary.bySymbol[strategy.symbol].active++;
+        summary.bySymbol[strategy.symbol].active++
       }
-      summary.bySymbol[strategy.symbol].totalPnl += strategy.realizedPnl;
-      summary.bySymbol[strategy.symbol].totalUnrealizedPnl += strategy.unrealizedPnl;
+      summary.bySymbol[strategy.symbol].totalPnl += strategy.realizedPnl
+      summary.bySymbol[strategy.symbol].totalUnrealizedPnl += strategy.unrealizedPnl
     }
 
-    return summary;
+    return summary
   }),
-});
+})

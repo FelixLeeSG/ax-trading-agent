@@ -2,6 +2,79 @@ import { EventEmitter } from 'events'
 import { v4 as uuidv4 } from 'uuid'
 import { HttpTransport, ExchangeClient, InfoClient } from '@nktkas/hyperliquid'
 
+// Type definitions for Hyperliquid SDK responses
+interface AssetInfo {
+  name: string
+  markPx: string
+  indexPx: string
+  funding?: string
+  nextFundingRate?: string
+  openInterest?: string
+  volume24h?: string
+  dayChange?: string
+  maxChangePercent?: string
+}
+
+interface MetaResponse {
+  universe: AssetInfo[]
+}
+
+interface PositionData {
+  coin: string
+  szi: string
+  entryPx: string
+  unrealizedPnl: string
+}
+
+interface AssetPosition {
+  position: PositionData
+}
+
+interface ClearinghouseState {
+  assetPositions: AssetPosition[]
+}
+
+interface OrderStatus {
+  resting?: {
+    oid: number
+  }
+}
+
+interface OrderResponseData {
+  statuses?: OrderStatus[]
+}
+
+interface OrderResponse {
+  response?: {
+    data?: OrderResponseData
+  }
+}
+
+interface CancelRequest {
+  a: number
+  oid: number
+}
+
+interface OrderRequest {
+  asset: number
+  isBuy: boolean
+  limitPx: number
+  sz: number
+  reduceOnly: boolean
+  orderType:
+    | { limit: { tif: 'Gtc' | 'Ioc' } }
+    | { trigger: { isMarket: boolean; triggerPx: number; tpsl: 'tp' | 'sl' } }
+}
+
+interface OrderParams {
+  orders: OrderRequest[]
+  grouping: 'na' | string
+}
+
+interface CancelParams {
+  cancels: CancelRequest[]
+}
+
 export interface OpenLongParams {
   symbol: string
   amountUsdt: number
@@ -67,8 +140,8 @@ export interface Order {
 
 export class TradingBot extends EventEmitter {
   private static instance: TradingBot
-  private exchange: any // ExchangeClient - using any to bypass API type mismatches
-  private info: any // InfoClient - using any to bypass API type mismatches
+  private exchange: ExchangeClient
+  private info: InfoClient
   private strategies: Map<string, Strategy> = new Map()
   private orders: Map<string, Order[]> = new Map()
   private monitorInterval?: NodeJS.Timeout

@@ -1,5 +1,5 @@
-import { Agent } from '@mastra/core/agent';
-import { Memory } from '@mastra/memory';
+import { Agent } from '@mastra/core/agent'
+import { Memory } from '@mastra/memory'
 
 export const chatAgent = new Agent({
   name: 'chat-agent',
@@ -10,4 +10,4 @@ export const chatAgent = new Agent({
       lastMessages: 20, // 记住最后 20 条消息
     },
   }),
-});
+})
