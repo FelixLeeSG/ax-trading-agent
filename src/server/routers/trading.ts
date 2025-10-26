@@ -67,16 +67,16 @@ export const tradingRouter = router({
         await StrategyRepository.create(strategy)
 
         // 记录交易日志
-        await TradingLogRepository.create({
-          strategyId: result.strategyId,
-          eventType: 'open_long',
-          message: `Opened long position: ${params.symbol} with ${params.amountUsdt} USDT at leverage ${params.leverage}x`,
-          metadata: {
+        await TradingLogRepository.create(
+          result.strategyId,
+          'open_long',
+          `Opened long position: ${params.symbol} with ${params.amountUsdt} USDT at leverage ${params.leverage}x`,
+          {
             symbol: params.symbol,
             amountUsdt: params.amountUsdt,
             leverage: params.leverage,
-          },
-        })
+          }
+        )
 
         // 记录执行日志
         const duration = Date.now() - startTime
@@ -145,16 +145,16 @@ export const tradingRouter = router({
         await StrategyRepository.create(strategy)
 
         // 记录交易日志
-        await TradingLogRepository.create({
-          strategyId: result.strategyId,
-          eventType: 'open_short',
-          message: `Opened short position: ${params.symbol} with ${params.amountUsdt} USDT at leverage ${params.leverage}x`,
-          metadata: {
+        await TradingLogRepository.create(
+          result.strategyId,
+          'open_short',
+          `Opened short position: ${params.symbol} with ${params.amountUsdt} USDT at leverage ${params.leverage}x`,
+          {
             symbol: params.symbol,
             amountUsdt: params.amountUsdt,
             leverage: params.leverage,
-          },
-        })
+          }
+        )
 
         // 记录执行日志
         const duration = Date.now() - startTime
@@ -219,16 +219,16 @@ export const tradingRouter = router({
         await StrategyRepository.update(strategy)
 
         // 记录交易日志
-        await TradingLogRepository.create({
-          strategyId: result.strategyId,
-          eventType: 'close_position',
-          message: `Closed position with reason: ${params.reason || 'no reason'}`,
-          metadata: {
+        await TradingLogRepository.create(
+          result.strategyId,
+          'close_position',
+          `Closed position with reason: ${params.reason || 'no reason'}`,
+          {
             closeType: params.closeType,
             closeRatio: params.closeRatio,
             reason: params.reason,
-          },
-        })
+          }
+        )
 
         // 记录执行日志
         const duration = Date.now() - startTime
