@@ -1,18 +1,18 @@
 import { Mastra } from "@mastra/core";
+import { chatAgent } from "./agents";
 
 export class MastraService {
-  private static instance: Mastra | null = null;
+  private static instance: Mastra;
 
-  static getInstance(): Mastra {
-    if (!MastraService.instance) {
-      MastraService.instance = new Mastra({});
-    }
-    return MastraService.instance;
+  static _initialize() {
+    MastraService.instance = new Mastra({
+      agents: { chatAgent },
+    });
   }
 
-  static reset(): void {
-    MastraService.instance = null;
+  static _getInstance(): Mastra {
+    return MastraService.instance;
   }
 }
 
-export const mastra = MastraService.getInstance();
+export const mastra = MastraService._getInstance();
