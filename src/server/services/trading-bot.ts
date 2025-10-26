@@ -104,6 +104,10 @@ export class TradingBot extends EventEmitter {
     try {
       const transport = new HttpTransport({
         isTestnet,
+        // Disable keepalive to avoid Node.js fetch API compatibility issues
+        fetchOptions: {
+          keepalive: false,
+        },
       })
 
       this.exchange = new ExchangeClient({
@@ -379,13 +383,27 @@ export class TradingBot extends EventEmitter {
       const [mids, meta] = await Promise.all([this.info.allMids(), this.info.meta()])
 
       if (symbol) {
-        const assetInfo = meta.universe.find(asset => asset.name === symbol)
-        if (!assetInfo) {
-          throw new Error(`Symbol ${symbol} not found`)
+        // Try to find the asset by exact match or fuzzy match
+        let assetInfo = meta.universe.find(asset => asset.name === symbol)
+
+        // If not found, try without suffix (e.g., BTC-USDC -> BTC)
+        if (!assetInfo && symbol.includes('-')) {
+          const baseSymbol = symbol.split('-')[0]
+          assetInfo = meta.universe.find(asset => asset.name === baseSymbol)
         }
 
-        const assetIndex = meta.universe.indexOf(assetInfo)
-        const midPrice = mids[assetIndex]
+        if (!assetInfo) {
+          const availableSymbols = meta.universe
+            .slice(0, 10)
+            .map(a => a.name)
+            .join(', ')
+          throw new Error(
+            `Symbol ${symbol} not found. Available symbols (first 10): ${availableSymbols}...`
+          )
+        }
+
+        // Access price using the asset name as key
+        const midPrice = (mids as Record<string, string>)[assetInfo.name]
 
         return {
           symbol: assetInfo.name,
@@ -401,9 +419,10 @@ export class TradingBot extends EventEmitter {
       }
 
       // Return all symbols if no specific symbol is requested
-      return meta.universe.map((asset, index) => ({
+      const midsRecord = mids as Record<string, string>
+      return meta.universe.map(asset => ({
         symbol: asset.name,
-        markPrice: mids[index] ? parseFloat(mids[index]) : 0,
+        markPrice: midsRecord[asset.name] ? parseFloat(midsRecord[asset.name]) : 0,
         indexPrice: null,
         funding: null,
         fundingRate: null,
@@ -413,6 +432,7 @@ export class TradingBot extends EventEmitter {
         maxChangePercent: null,
       }))
     } catch (error) {
+      console.error('Market data error:', error)
       throw new Error(
         `Failed to fetch market data: ${error instanceof Error ? error.message : 'Unknown error'}`
       )
@@ -431,7 +451,8 @@ export class TradingBot extends EventEmitter {
     const assetInfo = meta.universe.find(u => u.name === strategy.symbol)
     if (!assetInfo) throw new Error('Symbol not found')
     const assetIndex = meta.universe.indexOf(assetInfo)
-    const currentPrice = parseFloat(mids[assetIndex])
+    const midsRecord = mids as Record<string, string>
+    const currentPrice = parseFloat(midsRecord[assetInfo.name] || '0')
 
     // Calculate quantity
     const quantity = (strategy.amountUsdt * strategy.leverage) / currentPrice
@@ -600,7 +621,8 @@ export class TradingBot extends EventEmitter {
     const assetInfo = meta.universe.find(u => u.name === strategy.symbol)
     if (!assetInfo) throw new Error('Symbol not found')
     const assetIndex = meta.universe.indexOf(assetInfo)
-    const currentPrice = parseFloat(mids[assetIndex])
+    const midsRecord = mids as Record<string, string>
+    const currentPrice = parseFloat(midsRecord[assetInfo.name] || '0')
 
     const quantity = (strategy.amountUsdt * strategy.leverage) / currentPrice
 

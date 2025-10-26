@@ -264,7 +264,7 @@ const getMarketDataTool = createTool({
   execute: async input => {
     console.log('input', input.context)
     try {
-      const { symbol = 'BTC-USDC' } = input.context
+      const { symbol } = input.context
       const marketData = await tradingBot.getMarketData(symbol)
       return {
         success: true,
