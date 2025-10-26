@@ -2,77 +2,17 @@ import { EventEmitter } from 'events'
 import { v4 as uuidv4 } from 'uuid'
 import { HttpTransport, ExchangeClient, InfoClient } from '@nktkas/hyperliquid'
 
-// Type definitions for Hyperliquid SDK responses
-interface AssetInfo {
-  name: string
-  markPx: string
-  indexPx: string
-  funding?: string
-  nextFundingRate?: string
-  openInterest?: string
-  volume24h?: string
-  dayChange?: string
-  maxChangePercent?: string
-}
-
-interface MetaResponse {
-  universe: AssetInfo[]
-}
-
-interface PositionData {
-  coin: string
-  szi: string
-  entryPx: string
-  unrealizedPnl: string
-}
-
-interface AssetPosition {
-  position: PositionData
-}
-
-interface ClearinghouseState {
-  assetPositions: AssetPosition[]
-}
-
-interface OrderStatus {
-  resting?: {
-    oid: number
-  }
-}
-
-interface OrderResponseData {
-  statuses?: OrderStatus[]
-}
-
-interface OrderResponse {
-  response?: {
-    data?: OrderResponseData
-  }
-}
-
-interface CancelRequest {
-  a: number
-  oid: number
-}
-
-interface OrderRequest {
-  asset: number
-  isBuy: boolean
-  limitPx: number
-  sz: number
-  reduceOnly: boolean
-  orderType:
-    | { limit: { tif: 'Gtc' | 'Ioc' } }
-    | { trigger: { isMarket: boolean; triggerPx: number; tpsl: 'tp' | 'sl' } }
-}
-
-interface OrderParams {
-  orders: OrderRequest[]
-  grouping: 'na' | string
-}
-
-interface CancelParams {
-  cancels: CancelRequest[]
+// Type definitions for our internal use
+interface MarketData {
+  symbol: string
+  markPrice: number
+  indexPrice: number | null
+  funding: number | null
+  fundingRate: number | null
+  openInterest: number | null
+  volume24h: number | null
+  dayChange: number | null
+  maxChangePercent: number | null
 }
 
 export interface OpenLongParams {
@@ -335,7 +275,7 @@ export class TradingBot extends EventEmitter {
             cancels: [
               {
                 a: this.getAssetIndex(strategy.symbol),
-                oid: parseInt(order.hyperliquidOrderId),
+                o: parseInt(order.hyperliquidOrderId),
               },
             ],
           })
@@ -353,12 +293,12 @@ export class TradingBot extends EventEmitter {
     const result = await this.exchange.order({
       orders: [
         {
-          asset: this.getAssetIndex(strategy.symbol),
-          isBuy: strategy.strategyCode === 'open_short',
-          limitPx: params.closeType === 'market' ? 0 : params.closePrice || 0,
-          sz: closeQty,
-          reduceOnly: true,
-          orderType: {
+          a: this.getAssetIndex(strategy.symbol),
+          b: strategy.strategyCode === 'open_short',
+          p: params.closeType === 'market' ? 0 : params.closePrice || 0,
+          s: closeQty,
+          r: true,
+          t: {
             limit: { tif: params.closeType === 'market' ? 'Ioc' : 'Gtc' },
           },
         },
@@ -366,10 +306,20 @@ export class TradingBot extends EventEmitter {
       grouping: 'na',
     })
 
+    // Extract order ID from response
+    const orderStatus = result.response?.data?.statuses?.[0]
+    const closeOrderId = orderStatus
+      ? 'resting' in orderStatus
+        ? orderStatus.resting.oid.toString()
+        : 'filled' in orderStatus
+          ? orderStatus.filled.oid.toString()
+          : undefined
+      : undefined
+
     const closeOrder: Order = {
       id: uuidv4(),
       strategyId: params.strategyId,
-      hyperliquidOrderId: result.response?.data?.statuses?.[0]?.resting?.oid?.toString(),
+      hyperliquidOrderId: closeOrderId,
       orderType: 'close',
       side: strategy.strategyCode === 'open_long' ? 'sell' : 'buy',
       price: params.closePrice || 0,
@@ -420,47 +370,47 @@ export class TradingBot extends EventEmitter {
   }
 
   // ===== Market Data Query =====
-  async getMarketData(symbol?: string) {
+  async getMarketData(symbol?: string): Promise<MarketData | MarketData[]> {
     try {
       // Check if info client is properly initialized
       this.ensureClientInitialized()
 
-      const meta = await this.info.meta()
-
-      if (!meta || !meta.universe) {
-        throw new Error('Unable to fetch market data')
-      }
+      // Get all mids (mark prices) and meta information
+      const [mids, meta] = await Promise.all([this.info.allMids(), this.info.meta()])
 
       if (symbol) {
-        const asset = meta.universe.find((u: any) => u.name === symbol)
-        if (!asset) {
+        const assetInfo = meta.universe.find(asset => asset.name === symbol)
+        if (!assetInfo) {
           throw new Error(`Symbol ${symbol} not found`)
         }
 
+        const assetIndex = meta.universe.indexOf(assetInfo)
+        const midPrice = mids[assetIndex]
+
         return {
-          symbol: asset.name,
-          markPrice: parseFloat(asset.markPx),
-          indexPrice: parseFloat(asset.indexPx),
-          funding: asset.funding ? parseFloat(asset.funding) : null,
-          fundingRate: asset.nextFundingRate ? parseFloat(asset.nextFundingRate) : null,
-          openInterest: asset.openInterest ? parseFloat(asset.openInterest) : null,
-          volume24h: asset.volume24h ? parseFloat(asset.volume24h) : null,
-          dayChange: asset.dayChange ? parseFloat(asset.dayChange) : null,
-          maxChangePercent: asset.maxChangePercent ? parseFloat(asset.maxChangePercent) : null,
+          symbol: assetInfo.name,
+          markPrice: midPrice ? parseFloat(midPrice) : 0,
+          indexPrice: null,
+          funding: null,
+          fundingRate: null,
+          openInterest: null,
+          volume24h: null,
+          dayChange: null,
+          maxChangePercent: null,
         }
       }
 
       // Return all symbols if no specific symbol is requested
-      return meta.universe.map((asset: any) => ({
+      return meta.universe.map((asset, index) => ({
         symbol: asset.name,
-        markPrice: parseFloat(asset.markPx),
-        indexPrice: parseFloat(asset.indexPx),
-        funding: asset.funding ? parseFloat(asset.funding) : null,
-        fundingRate: asset.nextFundingRate ? parseFloat(asset.nextFundingRate) : null,
-        openInterest: asset.openInterest ? parseFloat(asset.openInterest) : null,
-        volume24h: asset.volume24h ? parseFloat(asset.volume24h) : null,
-        dayChange: asset.dayChange ? parseFloat(asset.dayChange) : null,
-        maxChangePercent: asset.maxChangePercent ? parseFloat(asset.maxChangePercent) : null,
+        markPrice: mids[index] ? parseFloat(mids[index]) : 0,
+        indexPrice: null,
+        funding: null,
+        fundingRate: null,
+        openInterest: null,
+        volume24h: null,
+        dayChange: null,
+        maxChangePercent: null,
       }))
     } catch (error) {
       throw new Error(
@@ -477,10 +427,11 @@ export class TradingBot extends EventEmitter {
     this.ensureClientInitialized()
 
     // Get current price
-    const meta = await this.info.meta()
-    const asset = meta.universe.find((u: any) => u.name === strategy.symbol)
-    if (!asset) throw new Error('Symbol not found')
-    const currentPrice = parseFloat(asset.markPx)
+    const [mids, meta] = await Promise.all([this.info.allMids(), this.info.meta()])
+    const assetInfo = meta.universe.find(u => u.name === strategy.symbol)
+    if (!assetInfo) throw new Error('Symbol not found')
+    const assetIndex = meta.universe.indexOf(assetInfo)
+    const currentPrice = parseFloat(mids[assetIndex])
 
     // Calculate quantity
     const quantity = (strategy.amountUsdt * strategy.leverage) / currentPrice
@@ -489,12 +440,12 @@ export class TradingBot extends EventEmitter {
     const orderResult = await this.exchange.order({
       orders: [
         {
-          asset: this.getAssetIndex(strategy.symbol),
-          isBuy: true,
-          limitPx: strategy.entryType === 'limit' ? strategy.entryPrice! : 0,
-          sz: quantity,
-          reduceOnly: false,
-          orderType: {
+          a: assetIndex,
+          b: true,
+          p: strategy.entryType === 'limit' ? strategy.entryPrice! : 0,
+          s: quantity,
+          r: false,
+          t: {
             limit: { tif: strategy.entryType === 'limit' ? 'Gtc' : 'Ioc' },
           },
         },
@@ -502,7 +453,14 @@ export class TradingBot extends EventEmitter {
       grouping: 'na',
     })
 
-    const orderId = orderResult.response?.data?.statuses?.[0]?.resting?.oid?.toString()
+    const orderStatus = orderResult.response?.data?.statuses?.[0]
+    const orderId = orderStatus
+      ? 'resting' in orderStatus
+        ? orderStatus.resting.oid.toString()
+        : 'filled' in orderStatus
+          ? orderStatus.filled.oid.toString()
+          : undefined
+      : undefined
 
     // Record entry order
     const entryOrder: Order = {
@@ -523,8 +481,8 @@ export class TradingBot extends EventEmitter {
     // Wait for fill
     await new Promise(resolve => setTimeout(resolve, 2000))
 
-    const clearinghouse = await this.info.clearinghouseState(this.walletAddress)
-    const pos = clearinghouse.assetPositions.find((p: any) => p.position.coin === strategy.symbol)
+    const clearinghouse = await this.info.clearinghouseState({ user: this.walletAddress })
+    const pos = clearinghouse.assetPositions.find(p => p.position.coin === strategy.symbol)
 
     if (pos) {
       strategy.quantity = Math.abs(parseFloat(pos.position.szi))
@@ -539,12 +497,12 @@ export class TradingBot extends EventEmitter {
         const tpResult = await this.exchange.order({
           orders: [
             {
-              asset: this.getAssetIndex(strategy.symbol),
-              isBuy: false,
-              limitPx: strategy.takeProfitPrice,
-              sz: strategy.quantity,
-              reduceOnly: true,
-              orderType: {
+              a: assetIndex,
+              b: false,
+              p: strategy.takeProfitPrice,
+              s: strategy.quantity,
+              r: true,
+              t: {
                 trigger: {
                   isMarket: true,
                   triggerPx: strategy.takeProfitPrice,
@@ -556,10 +514,19 @@ export class TradingBot extends EventEmitter {
           grouping: 'na',
         })
 
+        const tpStatus = tpResult.response?.data?.statuses?.[0]
+        const tpOrderId = tpStatus
+          ? 'resting' in tpStatus
+            ? tpStatus.resting.oid.toString()
+            : 'filled' in tpStatus
+              ? tpStatus.filled.oid.toString()
+              : undefined
+          : undefined
+
         this.orders.get(strategyId)!.push({
           id: uuidv4(),
           strategyId,
-          hyperliquidOrderId: tpResult.response?.data?.statuses?.[0]?.resting?.oid?.toString(),
+          hyperliquidOrderId: tpOrderId,
           orderType: 'take_profit',
           side: 'sell',
           price: strategy.takeProfitPrice,
@@ -576,12 +543,12 @@ export class TradingBot extends EventEmitter {
         const slResult = await this.exchange.order({
           orders: [
             {
-              asset: this.getAssetIndex(strategy.symbol),
-              isBuy: false,
-              limitPx: strategy.stopLossPrice,
-              sz: strategy.quantity,
-              reduceOnly: true,
-              orderType: {
+              a: assetIndex,
+              b: false,
+              p: strategy.stopLossPrice,
+              s: strategy.quantity,
+              r: true,
+              t: {
                 trigger: {
                   isMarket: true,
                   triggerPx: strategy.stopLossPrice,
@@ -593,10 +560,19 @@ export class TradingBot extends EventEmitter {
           grouping: 'na',
         })
 
+        const slStatus = slResult.response?.data?.statuses?.[0]
+        const slOrderId = slStatus
+          ? 'resting' in slStatus
+            ? slStatus.resting.oid.toString()
+            : 'filled' in slStatus
+              ? slStatus.filled.oid.toString()
+              : undefined
+          : undefined
+
         this.orders.get(strategyId)!.push({
           id: uuidv4(),
           strategyId,
-          hyperliquidOrderId: slResult.response?.data?.statuses?.[0]?.resting?.oid?.toString(),
+          hyperliquidOrderId: slOrderId,
           orderType: 'stop_loss',
           side: 'sell',
           price: strategy.stopLossPrice,
@@ -620,22 +596,23 @@ export class TradingBot extends EventEmitter {
     // Ensure client is initialized
     this.ensureClientInitialized()
 
-    const meta = await this.info.meta()
-    const asset = meta.universe.find((u: any) => u.name === strategy.symbol)
-    if (!asset) throw new Error('Symbol not found')
-    const currentPrice = parseFloat(asset.markPx)
+    const [mids, meta] = await Promise.all([this.info.allMids(), this.info.meta()])
+    const assetInfo = meta.universe.find(u => u.name === strategy.symbol)
+    if (!assetInfo) throw new Error('Symbol not found')
+    const assetIndex = meta.universe.indexOf(assetInfo)
+    const currentPrice = parseFloat(mids[assetIndex])
 
     const quantity = (strategy.amountUsdt * strategy.leverage) / currentPrice
 
     const orderResult = await this.exchange.order({
       orders: [
         {
-          asset: this.getAssetIndex(strategy.symbol),
-          isBuy: false,
-          limitPx: strategy.entryType === 'limit' ? strategy.entryPrice! : 0,
-          sz: quantity,
-          reduceOnly: false,
-          orderType: {
+          a: assetIndex,
+          b: false,
+          p: strategy.entryType === 'limit' ? strategy.entryPrice! : 0,
+          s: quantity,
+          r: false,
+          t: {
             limit: { tif: strategy.entryType === 'limit' ? 'Gtc' : 'Ioc' },
           },
         },
@@ -643,7 +620,14 @@ export class TradingBot extends EventEmitter {
       grouping: 'na',
     })
 
-    const orderId = orderResult.response?.data?.statuses?.[0]?.resting?.oid?.toString()
+    const orderStatus = orderResult.response?.data?.statuses?.[0]
+    const orderId = orderStatus
+      ? 'resting' in orderStatus
+        ? orderStatus.resting.oid.toString()
+        : 'filled' in orderStatus
+          ? orderStatus.filled.oid.toString()
+          : undefined
+      : undefined
 
     const entryOrder: Order = {
       id: uuidv4(),
@@ -662,8 +646,8 @@ export class TradingBot extends EventEmitter {
 
     await new Promise(resolve => setTimeout(resolve, 2000))
 
-    const clearinghouse = await this.info.clearinghouseState(this.walletAddress)
-    const pos = clearinghouse.assetPositions.find((p: any) => p.position.coin === strategy.symbol)
+    const clearinghouse = await this.info.clearinghouseState({ user: this.walletAddress })
+    const pos = clearinghouse.assetPositions.find(p => p.position.coin === strategy.symbol)
 
     if (pos) {
       strategy.quantity = Math.abs(parseFloat(pos.position.szi))
@@ -677,12 +661,12 @@ export class TradingBot extends EventEmitter {
         const tpResult = await this.exchange.order({
           orders: [
             {
-              asset: this.getAssetIndex(strategy.symbol),
-              isBuy: true,
-              limitPx: strategy.takeProfitPrice,
-              sz: strategy.quantity,
-              reduceOnly: true,
-              orderType: {
+              a: assetIndex,
+              b: true,
+              p: strategy.takeProfitPrice,
+              s: strategy.quantity,
+              r: true,
+              t: {
                 trigger: {
                   isMarket: true,
                   triggerPx: strategy.takeProfitPrice,
@@ -694,10 +678,19 @@ export class TradingBot extends EventEmitter {
           grouping: 'na',
         })
 
+        const tpStatus = tpResult.response?.data?.statuses?.[0]
+        const tpOrderId = tpStatus
+          ? 'resting' in tpStatus
+            ? tpStatus.resting.oid.toString()
+            : 'filled' in tpStatus
+              ? tpStatus.filled.oid.toString()
+              : undefined
+          : undefined
+
         this.orders.get(strategyId)!.push({
           id: uuidv4(),
           strategyId,
-          hyperliquidOrderId: tpResult.response?.data?.statuses?.[0]?.resting?.oid?.toString(),
+          hyperliquidOrderId: tpOrderId,
           orderType: 'take_profit',
           side: 'buy',
           price: strategy.takeProfitPrice,
@@ -713,12 +706,12 @@ export class TradingBot extends EventEmitter {
         const slResult = await this.exchange.order({
           orders: [
             {
-              asset: this.getAssetIndex(strategy.symbol),
-              isBuy: true,
-              limitPx: strategy.stopLossPrice,
-              sz: strategy.quantity,
-              reduceOnly: true,
-              orderType: {
+              a: assetIndex,
+              b: true,
+              p: strategy.stopLossPrice,
+              s: strategy.quantity,
+              r: true,
+              t: {
                 trigger: {
                   isMarket: true,
                   triggerPx: strategy.stopLossPrice,
@@ -730,10 +723,19 @@ export class TradingBot extends EventEmitter {
           grouping: 'na',
         })
 
+        const slStatus = slResult.response?.data?.statuses?.[0]
+        const slOrderId = slStatus
+          ? 'resting' in slStatus
+            ? slStatus.resting.oid.toString()
+            : 'filled' in slStatus
+              ? slStatus.filled.oid.toString()
+              : undefined
+          : undefined
+
         this.orders.get(strategyId)!.push({
           id: uuidv4(),
           strategyId,
-          hyperliquidOrderId: slResult.response?.data?.statuses?.[0]?.resting?.oid?.toString(),
+          hyperliquidOrderId: slOrderId,
           orderType: 'stop_loss',
           side: 'buy',
           price: strategy.stopLossPrice,
@@ -793,10 +795,8 @@ export class TradingBot extends EventEmitter {
             continue
           }
 
-          const clearinghouse = await this.info.clearinghouseState(this.walletAddress)
-          const pos = clearinghouse.assetPositions.find(
-            (p: any) => p.position.coin === strategy.symbol
-          )
+          const clearinghouse = await this.info.clearinghouseState({ user: this.walletAddress })
+          const pos = clearinghouse.assetPositions.find(p => p.position.coin === strategy.symbol)
           if (pos) {
             strategy.unrealizedPnl = parseFloat(pos.position.unrealizedPnl)
             strategy.updatedAt = new Date()
