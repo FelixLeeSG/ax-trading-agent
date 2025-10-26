@@ -3,7 +3,7 @@ export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
     try {
       const { server } = await import("./server");
-      server();
+      await server();
     } catch (error) {
       console.error("❌ Failed to register server instrumentation:", error);
     }
