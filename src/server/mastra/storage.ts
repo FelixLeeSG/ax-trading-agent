@@ -123,7 +123,9 @@ export async function initializeMastraStorage() {
 /**
  * 存储对话消息
  */
-export async function saveConversationMessage(message: Omit<ConversationMessage, 'id' | 'createdAt'>) {
+export async function saveConversationMessage(
+  message: Omit<ConversationMessage, 'id' | 'createdAt'>
+) {
   const id = uuidv4();
   const now = new Date().toISOString();
 

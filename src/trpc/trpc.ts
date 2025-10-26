@@ -1,5 +1,5 @@
-import { initTRPC } from "@trpc/server";
-import { type FetchCreateContextFnOptions } from "@trpc/server/adapters/fetch";
+import { initTRPC } from '@trpc/server';
+import { type FetchCreateContextFnOptions } from '@trpc/server/adapters/fetch';
 
 /**
  * 创建 tRPC 上下文

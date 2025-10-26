@@ -1,28 +1,25 @@
-import { Agent } from "@mastra/core/agent";
-import { Memory } from "@mastra/memory";
-import { createTool } from "@mastra/core/tools";
-import { z } from "zod";
-import TradingBot from "../../services/trading-bot";
+import { Agent } from '@mastra/core/agent';
+import { Memory } from '@mastra/memory';
+import { createTool } from '@mastra/core/tools';
+import { z } from 'zod';
+import TradingBot from '../../services/trading-bot';
 
 const tradingBot = TradingBot.getInstance();
 
 // Tool definitions for trading operations
 const openLongTool = createTool({
-  id: "open_long",
+  id: 'open_long',
   description:
-    "Open a long (buy) position on a specified symbol with configurable leverage and exit points",
+    'Open a long (buy) position on a specified symbol with configurable leverage and exit points',
   inputSchema: z.object({
-    symbol: z.string().describe("Trading symbol (e.g., BTC, ETH, SOL)"),
-    amountUsdt: z.number().describe("Amount in USDT to invest"),
-    leverage: z
-      .number()
-      .optional()
-      .describe("Leverage multiplier (default: 1)"),
-    entryType: z.enum(["market", "limit"]).describe("Entry order type"),
-    entryPrice: z.number().optional().describe("Entry price for limit orders"),
-    takeProfitPrice: z.number().optional().describe("Take profit price"),
-    stopLossPrice: z.number().optional().describe("Stop loss price"),
-    expireAt: z.string().optional().describe("Expiration time (ISO 8601)"),
+    symbol: z.string().describe('Trading symbol (e.g., BTC, ETH, SOL)'),
+    amountUsdt: z.number().describe('Amount in USDT to invest'),
+    leverage: z.number().optional().describe('Leverage multiplier (default: 1)'),
+    entryType: z.enum(['market', 'limit']).describe('Entry order type'),
+    entryPrice: z.number().optional().describe('Entry price for limit orders'),
+    takeProfitPrice: z.number().optional().describe('Take profit price'),
+    stopLossPrice: z.number().optional().describe('Stop loss price'),
+    expireAt: z.string().optional().describe('Expiration time (ISO 8601)'),
   }),
   execute: async (input: any) => {
     try {
@@ -55,28 +52,25 @@ const openLongTool = createTool({
     } catch (error) {
       return {
         success: false,
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error instanceof Error ? error.message : 'Unknown error',
       };
     }
   },
 });
 
 const openShortTool = createTool({
-  id: "open_short",
+  id: 'open_short',
   description:
-    "Open a short (sell) position on a specified symbol with configurable leverage and exit points",
+    'Open a short (sell) position on a specified symbol with configurable leverage and exit points',
   inputSchema: z.object({
-    symbol: z.string().describe("Trading symbol (e.g., BTC, ETH, SOL)"),
-    amountUsdt: z.number().describe("Amount in USDT to invest"),
-    leverage: z
-      .number()
-      .optional()
-      .describe("Leverage multiplier (default: 1)"),
-    entryType: z.enum(["market", "limit"]).describe("Entry order type"),
-    entryPrice: z.number().optional().describe("Entry price for limit orders"),
-    takeProfitPrice: z.number().optional().describe("Take profit price"),
-    stopLossPrice: z.number().optional().describe("Stop loss price"),
-    expireAt: z.string().optional().describe("Expiration time (ISO 8601)"),
+    symbol: z.string().describe('Trading symbol (e.g., BTC, ETH, SOL)'),
+    amountUsdt: z.number().describe('Amount in USDT to invest'),
+    leverage: z.number().optional().describe('Leverage multiplier (default: 1)'),
+    entryType: z.enum(['market', 'limit']).describe('Entry order type'),
+    entryPrice: z.number().optional().describe('Entry price for limit orders'),
+    takeProfitPrice: z.number().optional().describe('Take profit price'),
+    stopLossPrice: z.number().optional().describe('Stop loss price'),
+    expireAt: z.string().optional().describe('Expiration time (ISO 8601)'),
   }),
   execute: async (input: any) => {
     try {
@@ -109,24 +103,21 @@ const openShortTool = createTool({
     } catch (error) {
       return {
         success: false,
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error instanceof Error ? error.message : 'Unknown error',
       };
     }
   },
 });
 
 const closePositionTool = createTool({
-  id: "close_position",
-  description: "Close an open trading position",
+  id: 'close_position',
+  description: 'Close an open trading position',
   inputSchema: z.object({
-    strategyId: z.string().describe("Strategy ID to close"),
-    closeType: z.enum(["market", "limit"]).describe("Close order type"),
-    closePrice: z.number().optional().describe("Close price for limit orders"),
-    closeRatio: z
-      .number()
-      .optional()
-      .describe("Ratio of position to close (0-1)"),
-    reason: z.string().optional().describe("Reason for closing"),
+    strategyId: z.string().describe('Strategy ID to close'),
+    closeType: z.enum(['market', 'limit']).describe('Close order type'),
+    closePrice: z.number().optional().describe('Close price for limit orders'),
+    closeRatio: z.number().optional().describe('Ratio of position to close (0-1)'),
+    reason: z.string().optional().describe('Reason for closing'),
   }),
   execute: async (input: any) => {
     try {
@@ -147,17 +138,17 @@ const closePositionTool = createTool({
     } catch (error) {
       return {
         success: false,
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error instanceof Error ? error.message : 'Unknown error',
       };
     }
   },
 });
 
 const getStrategyTool = createTool({
-  id: "get_strategy",
-  description: "Get detailed information about a specific trading strategy",
+  id: 'get_strategy',
+  description: 'Get detailed information about a specific trading strategy',
   inputSchema: z.object({
-    strategyId: z.string().describe("Strategy ID"),
+    strategyId: z.string().describe('Strategy ID'),
   }),
   execute: async (input: any) => {
     try {
@@ -170,21 +161,21 @@ const getStrategyTool = createTool({
     } catch (error) {
       return {
         success: false,
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error instanceof Error ? error.message : 'Unknown error',
       };
     }
   },
 });
 
 const listStrategiesTool = createTool({
-  id: "list_strategies",
-  description: "List all trading strategies with optional filters",
+  id: 'list_strategies',
+  description: 'List all trading strategies with optional filters',
   inputSchema: z.object({
     status: z
-      .enum(["pending", "active", "closed", "failed"])
+      .enum(['pending', 'active', 'closed', 'failed'])
       .optional()
-      .describe("Filter by status"),
-    symbol: z.string().optional().describe("Filter by trading symbol"),
+      .describe('Filter by status'),
+    symbol: z.string().optional().describe('Filter by trading symbol'),
   }),
   execute: async (input: any) => {
     try {
@@ -201,16 +192,16 @@ const listStrategiesTool = createTool({
     } catch (error) {
       return {
         success: false,
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error instanceof Error ? error.message : 'Unknown error',
       };
     }
   },
 });
 
 const getPortfolioSummaryTool = createTool({
-  id: "get_portfolio_summary",
+  id: 'get_portfolio_summary',
   description:
-    "Get a summary of the portfolio including total PnL, active strategies, and asset breakdown",
+    'Get a summary of the portfolio including total PnL, active strategies, and asset breakdown',
   inputSchema: z.object({}),
   execute: async () => {
     try {
@@ -218,21 +209,12 @@ const getPortfolioSummaryTool = createTool({
 
       const summary = {
         totalStrategies: strategies.length,
-        activeStrategies: strategies.filter((s) => s.status === "active")
-          .length,
-        closedStrategies: strategies.filter((s) => s.status === "closed")
-          .length,
-        failedStrategies: strategies.filter((s) => s.status === "failed")
-          .length,
+        activeStrategies: strategies.filter(s => s.status === 'active').length,
+        closedStrategies: strategies.filter(s => s.status === 'closed').length,
+        failedStrategies: strategies.filter(s => s.status === 'failed').length,
         totalRealizedPnl: strategies.reduce((sum, s) => sum + s.realizedPnl, 0),
-        totalUnrealizedPnl: strategies.reduce(
-          (sum, s) => sum + s.unrealizedPnl,
-          0
-        ),
-        totalFees: strategies.reduce(
-          (sum, s) => sum + s.entryFee + s.exitFee + s.fundingFee,
-          0
-        ),
+        totalUnrealizedPnl: strategies.reduce((sum, s) => sum + s.unrealizedPnl, 0),
+        totalFees: strategies.reduce((sum, s) => sum + s.entryFee + s.exitFee + s.fundingFee, 0),
         bySymbol: {} as Record<string, any>,
       };
 
@@ -247,12 +229,11 @@ const getPortfolioSummaryTool = createTool({
           };
         }
         summary.bySymbol[strategy.symbol].count++;
-        if (strategy.status === "active") {
+        if (strategy.status === 'active') {
           summary.bySymbol[strategy.symbol].active++;
         }
         summary.bySymbol[strategy.symbol].realizedPnl += strategy.realizedPnl;
-        summary.bySymbol[strategy.symbol].unrealizedPnl +=
-          strategy.unrealizedPnl;
+        summary.bySymbol[strategy.symbol].unrealizedPnl += strategy.unrealizedPnl;
       }
 
       return {
@@ -262,28 +243,28 @@ const getPortfolioSummaryTool = createTool({
     } catch (error) {
       return {
         success: false,
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error instanceof Error ? error.message : 'Unknown error',
       };
     }
   },
 });
 
 const getMarketDataTool = createTool({
-  id: "get_market_data",
+  id: 'get_market_data',
   description:
-    "Get current market data for cryptocurrency symbols including price, funding rate, and volume. Can query a specific symbol or all available symbols.",
+    'Get current market data for cryptocurrency symbols including price, funding rate, and volume. Can query a specific symbol or all available symbols.',
   inputSchema: z.object({
     symbol: z
       .string()
       .optional()
       .describe(
-        "Trading symbol (e.g., BTC, ETH, SOL). If not provided, returns data for all symbols."
+        'Trading symbol (e.g., BTC, ETH, SOL). If not provided, returns data for all symbols.'
       ),
   }),
-  execute: async (input) => {
-    console.log("input", input.context);
+  execute: async input => {
+    console.log('input', input.context);
     try {
-      const { symbol = "BTC-USDC" } = input.context;
+      const { symbol = 'BTC-USDC' } = input.context;
       const marketData = await tradingBot.getMarketData(symbol);
       return {
         success: true,
@@ -291,17 +272,17 @@ const getMarketDataTool = createTool({
         count: Array.isArray(marketData) ? marketData.length : 1,
       };
     } catch (error) {
-      console.log("error", error);
+      console.log('error', error);
       return {
         success: false,
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: error instanceof Error ? error.message : 'Unknown error',
       };
     }
   },
 });
 
 export const tradingAgent = new Agent({
-  name: "trading-agent",
+  name: 'trading-agent',
   instructions: `You are an intelligent trading agent designed to manage cryptocurrency trading strategies on Hyperliquid.
 
 Your responsibilities:
@@ -333,7 +314,7 @@ Portfolio Management:
     getPortfolioSummaryTool,
     getMarketDataTool,
   ],
-  model: process.env.OPENROUTER_MODEL || "google/gemini-2.5-flash-lite",
+  model: process.env.OPENROUTER_MODEL || 'google/gemini-2.5-flash-lite',
   memory: new Memory({
     options: {
       lastMessages: 20, // 记住最后 20 条消息

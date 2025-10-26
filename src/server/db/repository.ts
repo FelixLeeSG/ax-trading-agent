@@ -66,18 +66,12 @@ export class StrategyRepository {
   }
 
   static async findById(id: string) {
-    const result = await db.execute(
-      'SELECT * FROM strategies WHERE id = ?',
-      [id]
-    );
+    const result = await db.execute('SELECT * FROM strategies WHERE id = ?', [id]);
     return result.rows[0];
   }
 
   static async findByIdempotencyKey(key: string) {
-    const result = await db.execute(
-      'SELECT * FROM strategies WHERE idempotency_key = ?',
-      [key]
-    );
+    const result = await db.execute('SELECT * FROM strategies WHERE idempotency_key = ?', [key]);
     return result.rows[0];
   }
 

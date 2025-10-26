@@ -1,6 +1,6 @@
-import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
-import { appRouter } from "@/server/routers/_app";
-import { createContext } from "@/trpc/trpc";
+import { fetchRequestHandler } from '@trpc/server/adapters/fetch';
+import { appRouter } from '@/server/routers/_app';
+import { createContext } from '@/trpc/trpc';
 
 /**
  * tRPC API 处理器
@@ -8,7 +8,7 @@ import { createContext } from "@/trpc/trpc";
  */
 const handler = (req: Request) =>
   fetchRequestHandler({
-    endpoint: "/api/t",
+    endpoint: '/api/t',
     req,
     router: appRouter,
     createContext,

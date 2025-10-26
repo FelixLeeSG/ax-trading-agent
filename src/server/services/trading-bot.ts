@@ -14,7 +14,7 @@ export interface OpenLongParams {
   idempotencyKey: string;
 }
 
-export interface OpenShortParams extends OpenLongParams {}
+export type OpenShortParams = OpenLongParams;
 
 export interface ClosePositionParams {
   strategyId: string;
@@ -67,8 +67,8 @@ export interface Order {
 
 export class TradingBot extends EventEmitter {
   private static instance: TradingBot;
-  private exchange: any;  // ExchangeClient - using any to bypass API type mismatches
-  private info: any;      // InfoClient - using any to bypass API type mismatches
+  private exchange: any; // ExchangeClient - using any to bypass API type mismatches
+  private info: any; // InfoClient - using any to bypass API type mismatches
   private strategies: Map<string, Strategy> = new Map();
   private orders: Map<string, Order[]> = new Map();
   private monitorInterval?: NodeJS.Timeout;
@@ -80,6 +80,13 @@ export class TradingBot extends EventEmitter {
     const privateKey = process.env.HYPERLIQUID_PRIVATE_KEY || '';
     this.walletAddress = process.env.HYPERLIQUID_WALLET_ADDRESS || '';
     const isTestnet = process.env.HYPERLIQUID_TESTNET === 'true';
+
+    if (!privateKey) {
+      console.error('HYPERLIQUID_PRIVATE_KEY is not set');
+    }
+    if (!this.walletAddress) {
+      console.error('HYPERLIQUID_WALLET_ADDRESS is not set');
+    }
 
     try {
       const transport = new HttpTransport({
@@ -94,8 +101,21 @@ export class TradingBot extends EventEmitter {
       this.info = new InfoClient({
         transport,
       });
+
+      console.log('Hyperliquid client initialized successfully', {
+        isTestnet,
+        walletAddress: this.walletAddress,
+        hasInfo: !!this.info,
+        hasInfoMeta: !!(this.info && typeof this.info.meta === 'function'),
+        hasExchange: !!this.exchange,
+        hasOrder: !!(this.exchange && typeof this.exchange.order === 'function'),
+      });
     } catch (error) {
       console.error('Failed to initialize Hyperliquid client:', error);
+      console.error('Error details:', {
+        message: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+      });
       // Initialize with dummy clients to prevent crashes
       this.exchange = {} as any;
       this.info = {} as any;
@@ -108,6 +128,34 @@ export class TradingBot extends EventEmitter {
       TradingBot.instance.startMonitoring();
     }
     return TradingBot.instance;
+  }
+
+  // ===== Helper Methods =====
+  private ensureClientInitialized() {
+    if (!this.info || typeof this.info.meta !== 'function') {
+      console.error('Trading client check failed:', {
+        hasInfo: !!this.info,
+        hasInfoMeta: !!(this.info && typeof this.info.meta === 'function'),
+        walletAddress: this.walletAddress,
+        infoType: typeof this.info,
+        infoKeys: this.info ? Object.keys(this.info) : [],
+      });
+      throw new Error(
+        'Trading client not properly initialized. Please check your Hyperliquid configuration.'
+      );
+    }
+    if (!this.exchange || typeof this.exchange.order !== 'function') {
+      console.error('Exchange client check failed:', {
+        hasExchange: !!this.exchange,
+        hasExchangeOrder: !!(this.exchange && typeof this.exchange.order === 'function'),
+        walletAddress: this.walletAddress,
+        exchangeType: typeof this.exchange,
+        exchangeKeys: this.exchange ? Object.keys(this.exchange) : [],
+      });
+      throw new Error(
+        'Exchange client not properly initialized. Please check your Hyperliquid configuration.'
+      );
+    }
   }
 
   // ===== Tool 1: Open Long Position =====
@@ -195,20 +243,28 @@ export class TradingBot extends EventEmitter {
     const strategy = this.strategies.get(params.strategyId);
     if (!strategy) throw new Error('Strategy not found');
     if (strategy.status === 'closed') {
-      return { strategyId: params.strategyId, status: 'closed', message: 'Already closed' };
+      return {
+        strategyId: params.strategyId,
+        status: 'closed',
+        message: 'Already closed',
+      };
     }
 
     // Cancel take-profit and stop-loss orders
     const orders = this.orders.get(params.strategyId) || [];
     for (const order of orders) {
-      if ((order.orderType === 'take_profit' || order.orderType === 'stop_loss') &&
-          order.hyperliquidOrderId) {
+      if (
+        (order.orderType === 'take_profit' || order.orderType === 'stop_loss') &&
+        order.hyperliquidOrderId
+      ) {
         try {
           await this.exchange.cancel({
-            cancels: [{
-              a: this.getAssetIndex(strategy.symbol),
-              oid: parseInt(order.hyperliquidOrderId),
-            }]
+            cancels: [
+              {
+                a: this.getAssetIndex(strategy.symbol),
+                oid: parseInt(order.hyperliquidOrderId),
+              },
+            ],
           });
         } catch (err) {
           console.error('Cancel order failed:', err);
@@ -222,15 +278,19 @@ export class TradingBot extends EventEmitter {
 
     // Market close
     const result = await this.exchange.order({
-      orders: [{
-        asset: this.getAssetIndex(strategy.symbol),
-        isBuy: strategy.strategyCode === 'open_short',
-        limitPx: params.closeType === 'market' ? 0 : (params.closePrice || 0),
-        sz: closeQty,
-        reduceOnly: true,
-        orderType: { limit: { tif: params.closeType === 'market' ? 'Ioc' : 'Gtc' } }
-      }],
-      grouping: 'na'
+      orders: [
+        {
+          asset: this.getAssetIndex(strategy.symbol),
+          isBuy: strategy.strategyCode === 'open_short',
+          limitPx: params.closeType === 'market' ? 0 : params.closePrice || 0,
+          sz: closeQty,
+          reduceOnly: true,
+          orderType: {
+            limit: { tif: params.closeType === 'market' ? 'Ioc' : 'Gtc' },
+          },
+        },
+      ],
+      grouping: 'na',
     });
 
     const closeOrder: Order = {
@@ -253,7 +313,10 @@ export class TradingBot extends EventEmitter {
     strategy.closedAt = new Date();
     strategy.updatedAt = new Date();
 
-    this.emit('strategy:closed', { strategyId: strategy.id, reason: params.reason });
+    this.emit('strategy:closed', {
+      strategyId: strategy.id,
+      reason: params.reason,
+    });
 
     return {
       strategyId: strategy.id,
@@ -286,7 +349,10 @@ export class TradingBot extends EventEmitter {
   // ===== Market Data Query =====
   async getMarketData(symbol?: string) {
     try {
-      const meta = await this.info.perpetuals.meta();
+      // Check if info client is properly initialized
+      this.ensureClientInitialized();
+
+      const meta = await this.info.meta();
 
       if (!meta || !meta.universe) {
         throw new Error('Unable to fetch market data');
@@ -324,7 +390,9 @@ export class TradingBot extends EventEmitter {
         maxChangePercent: asset.maxChangePercent ? parseFloat(asset.maxChangePercent) : null,
       }));
     } catch (error) {
-      throw new Error(`Failed to fetch market data: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      throw new Error(
+        `Failed to fetch market data: ${error instanceof Error ? error.message : 'Unknown error'}`
+      );
     }
   }
 
@@ -332,8 +400,11 @@ export class TradingBot extends EventEmitter {
   private async executeOpenLong(strategyId: string) {
     const strategy = this.strategies.get(strategyId)!;
 
+    // Ensure client is initialized
+    this.ensureClientInitialized();
+
     // Get current price
-    const meta = await this.info.perpetuals.meta();
+    const meta = await this.info.meta();
     const asset = meta.universe.find((u: any) => u.name === strategy.symbol);
     if (!asset) throw new Error('Symbol not found');
     const currentPrice = parseFloat(asset.markPx);
@@ -343,15 +414,19 @@ export class TradingBot extends EventEmitter {
 
     // Place entry order
     const orderResult = await this.exchange.order({
-      orders: [{
-        asset: this.getAssetIndex(strategy.symbol),
-        isBuy: true,
-        limitPx: strategy.entryType === 'limit' ? strategy.entryPrice! : 0,
-        sz: quantity,
-        reduceOnly: false,
-        orderType: { limit: { tif: strategy.entryType === 'limit' ? 'Gtc' : 'Ioc' } }
-      }],
-      grouping: 'na'
+      orders: [
+        {
+          asset: this.getAssetIndex(strategy.symbol),
+          isBuy: true,
+          limitPx: strategy.entryType === 'limit' ? strategy.entryPrice! : 0,
+          sz: quantity,
+          reduceOnly: false,
+          orderType: {
+            limit: { tif: strategy.entryType === 'limit' ? 'Gtc' : 'Ioc' },
+          },
+        },
+      ],
+      grouping: 'na',
     });
 
     const orderId = orderResult.response?.data?.statuses?.[0]?.resting?.oid?.toString();
@@ -375,7 +450,7 @@ export class TradingBot extends EventEmitter {
     // Wait for fill
     await new Promise(resolve => setTimeout(resolve, 2000));
 
-    const clearinghouse = await this.info.perpetuals.clearinghouseState(this.walletAddress);
+    const clearinghouse = await this.info.clearinghouseState(this.walletAddress);
     const pos = clearinghouse.assetPositions.find((p: any) => p.position.coin === strategy.symbol);
 
     if (pos) {
@@ -389,21 +464,23 @@ export class TradingBot extends EventEmitter {
       // Set take-profit
       if (strategy.takeProfitPrice) {
         const tpResult = await this.exchange.order({
-          orders: [{
-            asset: this.getAssetIndex(strategy.symbol),
-            isBuy: false,
-            limitPx: strategy.takeProfitPrice,
-            sz: strategy.quantity,
-            reduceOnly: true,
-            orderType: {
-              trigger: {
-                isMarket: true,
-                triggerPx: strategy.takeProfitPrice,
-                tpsl: 'tp'
-              }
-            }
-          }],
-          grouping: 'na'
+          orders: [
+            {
+              asset: this.getAssetIndex(strategy.symbol),
+              isBuy: false,
+              limitPx: strategy.takeProfitPrice,
+              sz: strategy.quantity,
+              reduceOnly: true,
+              orderType: {
+                trigger: {
+                  isMarket: true,
+                  triggerPx: strategy.takeProfitPrice,
+                  tpsl: 'tp',
+                },
+              },
+            },
+          ],
+          grouping: 'na',
         });
 
         this.orders.get(strategyId)!.push({
@@ -424,21 +501,23 @@ export class TradingBot extends EventEmitter {
       // Set stop-loss
       if (strategy.stopLossPrice) {
         const slResult = await this.exchange.order({
-          orders: [{
-            asset: this.getAssetIndex(strategy.symbol),
-            isBuy: false,
-            limitPx: strategy.stopLossPrice,
-            sz: strategy.quantity,
-            reduceOnly: true,
-            orderType: {
-              trigger: {
-                isMarket: true,
-                triggerPx: strategy.stopLossPrice,
-                tpsl: 'sl'
-              }
-            }
-          }],
-          grouping: 'na'
+          orders: [
+            {
+              asset: this.getAssetIndex(strategy.symbol),
+              isBuy: false,
+              limitPx: strategy.stopLossPrice,
+              sz: strategy.quantity,
+              reduceOnly: true,
+              orderType: {
+                trigger: {
+                  isMarket: true,
+                  triggerPx: strategy.stopLossPrice,
+                  tpsl: 'sl',
+                },
+              },
+            },
+          ],
+          grouping: 'na',
         });
 
         this.orders.get(strategyId)!.push({
@@ -465,7 +544,10 @@ export class TradingBot extends EventEmitter {
   private async executeOpenShort(strategyId: string) {
     const strategy = this.strategies.get(strategyId)!;
 
-    const meta = await this.info.perpetuals.meta();
+    // Ensure client is initialized
+    this.ensureClientInitialized();
+
+    const meta = await this.info.meta();
     const asset = meta.universe.find((u: any) => u.name === strategy.symbol);
     if (!asset) throw new Error('Symbol not found');
     const currentPrice = parseFloat(asset.markPx);
@@ -473,15 +555,19 @@ export class TradingBot extends EventEmitter {
     const quantity = (strategy.amountUsdt * strategy.leverage) / currentPrice;
 
     const orderResult = await this.exchange.order({
-      orders: [{
-        asset: this.getAssetIndex(strategy.symbol),
-        isBuy: false,
-        limitPx: strategy.entryType === 'limit' ? strategy.entryPrice! : 0,
-        sz: quantity,
-        reduceOnly: false,
-        orderType: { limit: { tif: strategy.entryType === 'limit' ? 'Gtc' : 'Ioc' } }
-      }],
-      grouping: 'na'
+      orders: [
+        {
+          asset: this.getAssetIndex(strategy.symbol),
+          isBuy: false,
+          limitPx: strategy.entryType === 'limit' ? strategy.entryPrice! : 0,
+          sz: quantity,
+          reduceOnly: false,
+          orderType: {
+            limit: { tif: strategy.entryType === 'limit' ? 'Gtc' : 'Ioc' },
+          },
+        },
+      ],
+      grouping: 'na',
     });
 
     const orderId = orderResult.response?.data?.statuses?.[0]?.resting?.oid?.toString();
@@ -503,7 +589,7 @@ export class TradingBot extends EventEmitter {
 
     await new Promise(resolve => setTimeout(resolve, 2000));
 
-    const clearinghouse = await this.info.perpetuals.clearinghouseState(this.walletAddress);
+    const clearinghouse = await this.info.clearinghouseState(this.walletAddress);
     const pos = clearinghouse.assetPositions.find((p: any) => p.position.coin === strategy.symbol);
 
     if (pos) {
@@ -516,21 +602,23 @@ export class TradingBot extends EventEmitter {
 
       if (strategy.takeProfitPrice) {
         const tpResult = await this.exchange.order({
-          orders: [{
-            asset: this.getAssetIndex(strategy.symbol),
-            isBuy: true,
-            limitPx: strategy.takeProfitPrice,
-            sz: strategy.quantity,
-            reduceOnly: true,
-            orderType: {
-              trigger: {
-                isMarket: true,
-                triggerPx: strategy.takeProfitPrice,
-                tpsl: 'tp'
-              }
-            }
-          }],
-          grouping: 'na'
+          orders: [
+            {
+              asset: this.getAssetIndex(strategy.symbol),
+              isBuy: true,
+              limitPx: strategy.takeProfitPrice,
+              sz: strategy.quantity,
+              reduceOnly: true,
+              orderType: {
+                trigger: {
+                  isMarket: true,
+                  triggerPx: strategy.takeProfitPrice,
+                  tpsl: 'tp',
+                },
+              },
+            },
+          ],
+          grouping: 'na',
         });
 
         this.orders.get(strategyId)!.push({
@@ -550,21 +638,23 @@ export class TradingBot extends EventEmitter {
 
       if (strategy.stopLossPrice) {
         const slResult = await this.exchange.order({
-          orders: [{
-            asset: this.getAssetIndex(strategy.symbol),
-            isBuy: true,
-            limitPx: strategy.stopLossPrice,
-            sz: strategy.quantity,
-            reduceOnly: true,
-            orderType: {
-              trigger: {
-                isMarket: true,
-                triggerPx: strategy.stopLossPrice,
-                tpsl: 'sl'
-              }
-            }
-          }],
-          grouping: 'na'
+          orders: [
+            {
+              asset: this.getAssetIndex(strategy.symbol),
+              isBuy: true,
+              limitPx: strategy.stopLossPrice,
+              sz: strategy.quantity,
+              reduceOnly: true,
+              orderType: {
+                trigger: {
+                  isMarket: true,
+                  triggerPx: strategy.stopLossPrice,
+                  tpsl: 'sl',
+                },
+              },
+            },
+          ],
+          grouping: 'na',
         });
 
         this.orders.get(strategyId)!.push({
@@ -591,10 +681,10 @@ export class TradingBot extends EventEmitter {
   private getAssetIndex(symbol: string): number {
     // Simplified version: hardcoded common coins
     const mapping: Record<string, number> = {
-      'BTC': 0,
-      'ETH': 1,
-      'SOL': 2,
-      'ARB': 3,
+      BTC: 0,
+      ETH: 1,
+      SOL: 2,
+      ARB: 3,
     };
     return mapping[symbol] ?? 0;
   }
@@ -625,8 +715,15 @@ export class TradingBot extends EventEmitter {
     for (const strategy of this.strategies.values()) {
       if (strategy.status === 'active') {
         try {
-          const clearinghouse = await this.info.perpetuals.clearinghouseState(this.walletAddress);
-          const pos = clearinghouse.assetPositions.find((p: any) => p.position.coin === strategy.symbol);
+          // Skip if client not initialized
+          if (!this.info || typeof this.info.meta !== 'function') {
+            continue;
+          }
+
+          const clearinghouse = await this.info.clearinghouseState(this.walletAddress);
+          const pos = clearinghouse.assetPositions.find(
+            (p: any) => p.position.coin === strategy.symbol
+          );
           if (pos) {
             strategy.unrealizedPnl = parseFloat(pos.position.unrealizedPnl);
             strategy.updatedAt = new Date();
@@ -644,7 +741,8 @@ export class TradingBot extends EventEmitter {
       status: strategy.status,
       estimatedEntryPrice: strategy.avgEntryPrice,
       estimatedQuantity: strategy.quantity,
-      message: strategy.status === 'pending' ? 'Strategy created, executing entry...' : 'Entry executed',
+      message:
+        strategy.status === 'pending' ? 'Strategy created, executing entry...' : 'Entry executed',
       createdAt: strategy.createdAt,
     };
   }

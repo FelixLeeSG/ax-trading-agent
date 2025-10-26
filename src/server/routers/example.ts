@@ -1,5 +1,5 @@
-import { z } from "zod";
-import { router, publicProcedure } from "../../trpc/trpc";
+import { z } from 'zod';
+import { router, publicProcedure } from '../../trpc/trpc';
 
 /**
  * 示例路由
@@ -14,16 +14,16 @@ export const exampleRouter = router({
     )
     .query(({ input }) => {
       return {
-        greeting: `Hello ${input.name ?? "World"}!`,
+        greeting: `Hello ${input.name ?? 'World'}!`,
       };
     }),
 
   // 返回列表的示例
   getAll: publicProcedure.query(() => {
     return [
-      { id: 1, name: "Item 1" },
-      { id: 2, name: "Item 2" },
-      { id: 3, name: "Item 3" },
+      { id: 1, name: 'Item 1' },
+      { id: 2, name: 'Item 2' },
+      { id: 3, name: 'Item 3' },
     ];
   }),
 

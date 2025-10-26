@@ -25,7 +25,7 @@ export const tradingRouter = router({
       })
     )
     .mutation(async ({ input }) => {
-      const session = await createSession("trading-agent", input.userId, input.metadata);
+      const session = await createSession('trading-agent', input.userId, input.metadata);
       return session;
     }),
 
@@ -42,7 +42,7 @@ export const tradingRouter = router({
         stopLossPrice: z.number().positive().optional(),
         expireAt: z.string().optional(),
         sessionId: z.string().optional(),
-      }),
+      })
     )
     .mutation(async ({ input }) => {
       const { sessionId: inputSessionId, ...params } = input;
@@ -52,7 +52,7 @@ export const tradingRouter = router({
       // 创建或使用现有会话
       let sessionId = inputSessionId;
       if (!sessionId) {
-        const session = await createSession("trading-agent");
+        const session = await createSession('trading-agent');
         sessionId = session.id;
       }
 
@@ -71,16 +71,20 @@ export const tradingRouter = router({
           strategyId: result.strategyId,
           eventType: 'open_long',
           message: `Opened long position: ${params.symbol} with ${params.amountUsdt} USDT at leverage ${params.leverage}x`,
-          metadata: { symbol: params.symbol, amountUsdt: params.amountUsdt, leverage: params.leverage },
+          metadata: {
+            symbol: params.symbol,
+            amountUsdt: params.amountUsdt,
+            leverage: params.leverage,
+          },
         });
 
         // 记录执行日志
         const duration = Date.now() - startTime;
         await logExecution({
-          agentId: "trading-agent",
+          agentId: 'trading-agent',
           sessionId,
-          toolId: "open_long",
-          executionStatus: "success",
+          toolId: 'open_long',
+          executionStatus: 'success',
           input: params,
           output: result,
           duration,
@@ -91,12 +95,12 @@ export const tradingRouter = router({
         // 记录错误
         const duration = Date.now() - startTime;
         await logExecution({
-          agentId: "trading-agent",
+          agentId: 'trading-agent',
           sessionId,
-          toolId: "open_long",
-          executionStatus: "error",
+          toolId: 'open_long',
+          executionStatus: 'error',
           input: params,
-          error: error instanceof Error ? error.message : "Unknown error",
+          error: error instanceof Error ? error.message : 'Unknown error',
           duration,
         });
         throw error;
@@ -116,7 +120,7 @@ export const tradingRouter = router({
         stopLossPrice: z.number().positive().optional(),
         expireAt: z.string().optional(),
         sessionId: z.string().optional(),
-      }),
+      })
     )
     .mutation(async ({ input }) => {
       const { sessionId: inputSessionId, ...params } = input;
@@ -126,7 +130,7 @@ export const tradingRouter = router({
       // 创建或使用现有会话
       let sessionId = inputSessionId;
       if (!sessionId) {
-        const session = await createSession("trading-agent");
+        const session = await createSession('trading-agent');
         sessionId = session.id;
       }
 
@@ -145,16 +149,20 @@ export const tradingRouter = router({
           strategyId: result.strategyId,
           eventType: 'open_short',
           message: `Opened short position: ${params.symbol} with ${params.amountUsdt} USDT at leverage ${params.leverage}x`,
-          metadata: { symbol: params.symbol, amountUsdt: params.amountUsdt, leverage: params.leverage },
+          metadata: {
+            symbol: params.symbol,
+            amountUsdt: params.amountUsdt,
+            leverage: params.leverage,
+          },
         });
 
         // 记录执行日志
         const duration = Date.now() - startTime;
         await logExecution({
-          agentId: "trading-agent",
+          agentId: 'trading-agent',
           sessionId,
-          toolId: "open_short",
-          executionStatus: "success",
+          toolId: 'open_short',
+          executionStatus: 'success',
           input: params,
           output: result,
           duration,
@@ -165,12 +173,12 @@ export const tradingRouter = router({
         // 记录错误
         const duration = Date.now() - startTime;
         await logExecution({
-          agentId: "trading-agent",
+          agentId: 'trading-agent',
           sessionId,
-          toolId: "open_short",
-          executionStatus: "error",
+          toolId: 'open_short',
+          executionStatus: 'error',
           input: params,
-          error: error instanceof Error ? error.message : "Unknown error",
+          error: error instanceof Error ? error.message : 'Unknown error',
           duration,
         });
         throw error;
@@ -187,7 +195,7 @@ export const tradingRouter = router({
         closeRatio: z.number().optional().default(1.0),
         reason: z.string().optional(),
         sessionId: z.string().optional(),
-      }),
+      })
     )
     .mutation(async ({ input }) => {
       const { sessionId: inputSessionId, ...params } = input;
@@ -196,7 +204,7 @@ export const tradingRouter = router({
       // 创建或使用现有会话
       let sessionId = inputSessionId;
       if (!sessionId) {
-        const session = await createSession("trading-agent");
+        const session = await createSession('trading-agent');
         sessionId = session.id;
       }
 
@@ -215,16 +223,20 @@ export const tradingRouter = router({
           strategyId: result.strategyId,
           eventType: 'close_position',
           message: `Closed position with reason: ${params.reason || 'no reason'}`,
-          metadata: { closeType: params.closeType, closeRatio: params.closeRatio, reason: params.reason },
+          metadata: {
+            closeType: params.closeType,
+            closeRatio: params.closeRatio,
+            reason: params.reason,
+          },
         });
 
         // 记录执行日志
         const duration = Date.now() - startTime;
         await logExecution({
-          agentId: "trading-agent",
+          agentId: 'trading-agent',
           sessionId,
-          toolId: "close_position",
-          executionStatus: "success",
+          toolId: 'close_position',
+          executionStatus: 'success',
           input: params,
           output: result,
           duration,
@@ -235,12 +247,12 @@ export const tradingRouter = router({
         // 记录错误
         const duration = Date.now() - startTime;
         await logExecution({
-          agentId: "trading-agent",
+          agentId: 'trading-agent',
           sessionId,
-          toolId: "close_position",
-          executionStatus: "error",
+          toolId: 'close_position',
+          executionStatus: 'error',
           input: params,
-          error: error instanceof Error ? error.message : "Unknown error",
+          error: error instanceof Error ? error.message : 'Unknown error',
           duration,
         });
         throw error;
@@ -252,7 +264,7 @@ export const tradingRouter = router({
     .input(
       z.object({
         strategyId: z.string().min(1),
-      }),
+      })
     )
     .query(({ input }) => {
       try {
@@ -268,7 +280,7 @@ export const tradingRouter = router({
       z.object({
         status: z.enum(['pending', 'active', 'closed', 'failed']).optional(),
         symbol: z.string().optional(),
-      }),
+      })
     )
     .query(({ input }) => {
       return tradingBot.listStrategies({

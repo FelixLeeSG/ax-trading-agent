@@ -1,13 +1,13 @@
-import { createTRPCClient, httpBatchLink } from "@trpc/client";
-import type { AppRouter } from "@/server/routers/_app";
+import { createTRPCClient, httpBatchLink } from '@trpc/client';
+import type { AppRouter } from '@/server/routers/_app';
 
 /**
  * 获取 API 基础 URL
  */
 function getBaseUrl() {
-  if (typeof window !== "undefined") {
+  if (typeof window !== 'undefined') {
     // 浏览器环境，使用相对路径
-    return "";
+    return '';
   }
   // 服务器环境
   if (process.env.VERCEL_URL) {

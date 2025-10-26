@@ -1,6 +1,6 @@
-import { z } from "zod";
-import { router, publicProcedure } from "../../trpc/trpc";
-import { mastra } from "../mastra";
+import { z } from 'zod';
+import { router, publicProcedure } from '../../trpc/trpc';
+import { mastra } from '../mastra';
 
 /**
  * 交易对话路由 - 通过 Mastra Trading Agent 进行自然语言交易
@@ -11,16 +11,16 @@ export const tradingChatRouter = router({
   sendMessage: publicProcedure
     .input(
       z.object({
-        message: z.string().min(1, "消息不能为空"),
+        message: z.string().min(1, '消息不能为空'),
         sessionId: z.string(), // 使用此 sessionId 作为 Mastra 的 thread ID
         userId: z.string().optional(),
       })
     )
     .mutation(async ({ input }) => {
-      const agent = mastra.getAgent("tradingAgent");
+      const agent = mastra.getAgent('tradingAgent');
 
       if (!agent) {
-        throw new Error("Trading agent not found");
+        throw new Error('Trading agent not found');
       }
 
       try {
@@ -30,7 +30,7 @@ export const tradingChatRouter = router({
         const response = await agent.generate(input.message, {
           memory: {
             thread: input.sessionId,
-            resource: input.userId || "default-user",
+            resource: input.userId || 'default-user',
           },
           maxSteps: 10, // 最多执行 10 步，每步可包含工具调用，直到没有工具调用为止
         });
@@ -41,7 +41,7 @@ export const tradingChatRouter = router({
           timestamp: new Date(),
         };
       } catch (error) {
-        console.error("❌ Trading agent error:", error);
+        console.error('❌ Trading agent error:', error);
         throw error;
       }
     }),
@@ -50,18 +50,18 @@ export const tradingChatRouter = router({
   streamMessage: publicProcedure
     .input(
       z.object({
-        message: z.string().min(1, "消息不能为空"),
+        message: z.string().min(1, '消息不能为空'),
         sessionId: z.string(), // 使用此 sessionId 作为 Mastra 的 thread ID
         userId: z.string().optional(),
       })
     )
     .subscription(async function* ({ input }) {
-      console.log("🎯 Trading subscription started:", input.message);
+      console.log('🎯 Trading subscription started:', input.message);
 
-      const agent = mastra.getAgent("tradingAgent");
+      const agent = mastra.getAgent('tradingAgent');
 
       if (!agent) {
-        throw new Error("Trading agent not found");
+        throw new Error('Trading agent not found');
       }
 
       try {
@@ -70,14 +70,14 @@ export const tradingChatRouter = router({
         const stream = await agent.stream(input.message, {
           memory: {
             thread: input.sessionId,
-            resource: input.userId || "default-user",
+            resource: input.userId || 'default-user',
           },
           maxSteps: 10, // 最多执行 10 步，每步可包含工具调用，直到没有工具调用为止
         });
 
-        console.log("📡 Stream obtained, starting to read...");
+        console.log('📡 Stream obtained, starting to read...');
 
-        let fullText = "";
+        let fullText = '';
         let chunkCount = 0;
 
         for await (const chunk of stream.textStream) {
@@ -86,7 +86,7 @@ export const tradingChatRouter = router({
           console.log(`📤 Yielding chunk #${chunkCount}:`, chunk);
 
           yield {
-            type: "chunk" as const,
+            type: 'chunk' as const,
             content: chunk,
             sessionId: input.sessionId,
           };
@@ -98,14 +98,14 @@ export const tradingChatRouter = router({
 
         // 发送完成信号
         yield {
-          type: "done" as const,
+          type: 'done' as const,
           content: fullText,
           sessionId: input.sessionId,
         };
 
-        console.log("🏁 Trading subscription completed");
+        console.log('🏁 Trading subscription completed');
       } catch (error) {
-        console.error("❌ Trading subscription error:", error);
+        console.error('❌ Trading subscription error:', error);
         throw error;
       }
     }),

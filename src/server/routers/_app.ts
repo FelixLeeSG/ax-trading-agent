@@ -1,8 +1,8 @@
-import { router } from "../../trpc/trpc";
-import { exampleRouter } from "./example";
-import { chatRouter } from "./chat";
-import { tradingRouter } from "./trading";
-import { tradingChatRouter } from "./trading-chat";
+import { router } from '../../trpc/trpc';
+import { exampleRouter } from './example';
+import { chatRouter } from './chat';
+import { tradingRouter } from './trading';
+import { tradingChatRouter } from './trading-chat';
 
 /**
  * 主路由器
