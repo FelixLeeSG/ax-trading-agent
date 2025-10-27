@@ -232,6 +232,66 @@ export async function initializeDatabase() {
     // Initialize Mastra storage tables
     await initializeMastraStorage()
 
+    // Initialize market signal tables
+    await db.execute(`
+      CREATE TABLE IF NOT EXISTS market_signals (
+        id TEXT PRIMARY KEY,
+        type TEXT NOT NULL,
+        symbol TEXT NOT NULL,
+        action TEXT NOT NULL,
+        strength TEXT NOT NULL,
+        score REAL NOT NULL,
+        reason TEXT NOT NULL,
+        metadata TEXT,
+        created_at TEXT NOT NULL,
+        expires_at TEXT,
+        is_processed INTEGER DEFAULT 0,
+        processed_at TEXT
+      )
+    `)
+
+    await db.execute(`
+      CREATE TABLE IF NOT EXISTS market_snapshots (
+        id TEXT PRIMARY KEY,
+        symbol TEXT NOT NULL,
+        price REAL NOT NULL,
+        price_change_24h REAL NOT NULL,
+        price_change_percentage_24h REAL NOT NULL,
+        price_change_percentage_1h REAL,
+        price_change_percentage_7d REAL,
+        volume_24h REAL NOT NULL,
+        market_cap REAL NOT NULL,
+        market_cap_rank INTEGER NOT NULL,
+        ath REAL NOT NULL,
+        ath_change_percentage REAL NOT NULL,
+        fear_greed_index INTEGER,
+        btc_dominance REAL,
+        created_at TEXT NOT NULL
+      )
+    `)
+
+    await db.execute(`
+      CREATE INDEX IF NOT EXISTS idx_signals_symbol_created
+      ON market_signals(symbol, created_at DESC)
+    `)
+
+    await db.execute(`
+      CREATE INDEX IF NOT EXISTS idx_signals_type_created
+      ON market_signals(type, created_at DESC)
+    `)
+
+    await db.execute(`
+      CREATE INDEX IF NOT EXISTS idx_signals_is_processed
+      ON market_signals(is_processed, created_at DESC)
+    `)
+
+    await db.execute(`
+      CREATE INDEX IF NOT EXISTS idx_snapshots_symbol_created
+      ON market_snapshots(symbol, created_at DESC)
+    `)
+
+    console.log('✅ Market signal tables initialized successfully')
+
     console.log('✅ Database initialized successfully')
   } catch (error) {
     console.error('❌ Failed to initialize database:', error)
