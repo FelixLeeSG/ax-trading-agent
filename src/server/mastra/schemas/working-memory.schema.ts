@@ -47,6 +47,35 @@ const tradingStyleSchema = z.object({
   preferredTimeframe: z.string().describe('e.g., 1h, 4h, 1d'),
 })
 
+// 可配置的交易参数
+const tradingParametersSchema = z.object({
+  // 信号过滤条件
+  minSignalConfidence: z.number().min(0).max(100).describe('最低信号置信度 (%)'),
+  minSignalStrength: z.enum(['low', 'medium', 'high']).describe('最低信号强度'),
+
+  // 技术指标阈值
+  rsiOverbought: z.number().min(50).max(100).describe('RSI 超买阈值'),
+  rsiOversold: z.number().min(0).max(50).describe('RSI 超卖阈值'),
+
+  // 仓位和风险管理
+  minTradeSize: z.number().min(1).describe('最小交易金额 (USDT)'),
+  maxTradeSize: z.number().min(1).describe('最大交易金额 (USDT)'),
+  maxPortfolioExposure: z.number().min(100).describe('最大投资组合敞口 (USDT)'),
+  maxPositionsPerSymbol: z.number().min(1).describe('单个币种最大持仓数'),
+
+  // 止盈止损
+  defaultStopLossPercent: z.number().min(0).max(50).describe('默认止损百分比 (%)'),
+  defaultTakeProfitPercent: z.number().min(0).max(100).describe('默认止盈百分比 (%)'),
+
+  // 其他风控
+  maxDailyTrades: z.number().min(1).describe('每日最大交易次数'),
+  maxDailyLoss: z.number().min(0).describe('每日最大亏损限额 (USDT)'),
+
+  // 元数据
+  lastModified: z.string().describe('最后修改时间 (ISO 8601)'),
+  modifiedBy: z.enum(['system', 'user', 'agent']).describe('修改来源'),
+})
+
 // 交易决策记录
 const tradingDecisionSchema = z.object({
   decisionId: z.string(),
@@ -164,6 +193,9 @@ export const tradingAgentWorkingMemorySchema = z.object({
   // 交易风格
   tradingStyle: tradingStyleSchema,
 
+  // 可配置的交易参数
+  tradingParameters: tradingParametersSchema,
+
   // 市场环境
   marketEnvironment: marketEnvironmentSchema,
 
@@ -231,6 +263,34 @@ export const defaultTradingAgentWorkingMemory: TradingAgentWorkingMemory = {
     maxLeverage: 5,
     maxPositions: 5,
     preferredTimeframe: '4h',
+  },
+
+  tradingParameters: {
+    // 信号过滤条件
+    minSignalConfidence: 70,
+    minSignalStrength: 'medium',
+
+    // 技术指标阈值
+    rsiOverbought: 80,
+    rsiOversold: 20,
+
+    // 仓位和风险管理
+    minTradeSize: 50,
+    maxTradeSize: 100,
+    maxPortfolioExposure: 1000,
+    maxPositionsPerSymbol: 1,
+
+    // 止盈止损
+    defaultStopLossPercent: 5,
+    defaultTakeProfitPercent: 10,
+
+    // 其他风控
+    maxDailyTrades: 10,
+    maxDailyLoss: 200,
+
+    // 元数据
+    lastModified: new Date().toISOString(),
+    modifiedBy: 'system',
   },
 
   marketEnvironment: {

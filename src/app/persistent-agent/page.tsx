@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { trpc } from '@/trpc/react'
 import Link from 'next/link'
 import {
@@ -20,6 +20,8 @@ import { Bot } from 'lucide-react'
 import { useAgentSubscription } from '@/hooks/useAgentSubscription'
 import { useAgentMessages } from '@/hooks/useAgentMessages'
 import { useAgentConnection } from '@/hooks/useAgentConnection'
+import { useMarketData } from '@/hooks/useMarketData'
+import { MarketDataPanel } from '@/components/MarketDataPanel'
 
 interface QueueStatus {
   queueLength: number
@@ -35,7 +37,8 @@ export default function PersistentAgentPage() {
 
   // 自定义 hooks
   const { connectionStatus, handleConnectionChange } = useAgentConnection()
-  const { messages: allMessages, setMessages, handleMessage, handleChunk, handleToolCall, handleComplete } = useAgentMessages()
+  const { messages: allMessages, setMessages, handleMessage, handleChunk, handleToolCall, handleComplete, handleMessageEnqueued } = useAgentMessages()
+  const { marketPrices, portfolio, isLoading: marketDataLoading } = useMarketData()
 
   // tRPC queries
   const { data: snapshot } = trpc.persistentAgent.getSnapshot.useQuery(
@@ -53,14 +56,18 @@ export default function PersistentAgentPage() {
     },
   })
 
-  // 订阅 Agent 事件
+  // 订阅 Agent 事件 - 使用 useCallback 避免每次渲染创建新的 handlers 对象
+  const handleError = useCallback((error: { messageId: string; error: string }) => {
+    console.error('❌ Error:', error)
+  }, [])
+
   useAgentSubscription({
     onMessage: handleMessage,
     onChunk: handleChunk,
     onToolCall: handleToolCall,
     onComplete: handleComplete,
-    onError: error => console.error('❌ Error:', error),
-    onMessageEnqueued: message => console.log('📥 Message enqueued:', message),
+    onError: handleError,
+    onMessageEnqueued: handleMessageEnqueued,
     onConnectionChange: handleConnectionChange,
   })
 
@@ -93,8 +100,11 @@ export default function PersistentAgentPage() {
   }
 
   return (
-    <VercelChatContainer>
-      <VercelChatHeader
+    <div className="flex h-screen w-full">
+      {/* 主聊天区域 */}
+      <div className="flex flex-1 flex-col">
+        <VercelChatContainer>
+          <VercelChatHeader
         title="持久化交易助手"
         subtitle="全局共享 AI Agent · 长期记忆 · 实时交易监控"
         actions={
@@ -192,5 +202,18 @@ export default function PersistentAgentPage() {
         hint="此助手会自动接收交易状态更新并提供分析建议"
       />
     </VercelChatContainer>
+      </div>
+
+      {/* 右侧市场数据面板 */}
+      <div className="w-96 border-l border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-950">
+        <div className="h-full overflow-y-auto p-4">
+          <MarketDataPanel
+            marketPrices={marketPrices}
+            portfolio={portfolio || undefined}
+            isLoading={marketDataLoading}
+          />
+        </div>
+      </div>
+    </div>
   )
 }

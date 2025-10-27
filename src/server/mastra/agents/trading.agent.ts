@@ -6,6 +6,7 @@ import { z } from 'zod'
 import TradingBot from '../../services/trading-bot'
 import { marketSignalTools } from '../../services/market-signal/agent-tools'
 import { technicalAnalysisTools } from '../../services/market-signal/technical-tools'
+import { tradingParametersTools } from '../tools/trading-parameters.tools'
 import {
   tradingAgentWorkingMemorySchema,
   defaultTradingAgentWorkingMemory,
@@ -176,7 +177,7 @@ const getStrategyTool = createTool({
 
 const listStrategiesTool = createTool({
   id: 'list_strategies',
-  description: 'List all trading strategies with optional filters',
+  description: 'List tracked trading strategies (stored in memory). NOTE: This may NOT include all positions on Hyperliquid. Use get_real_positions or get_portfolio_summary to see actual positions on the exchange.',
   inputSchema: z.object({
     status: z
       .enum(['pending', 'active', 'closed', 'failed'])
@@ -195,6 +196,7 @@ const listStrategiesTool = createTool({
         success: true,
         data: strategies,
         count: strategies.length,
+        warning: 'This shows tracked strategies only. For real positions on Hyperliquid, use get_real_positions.',
       }
     } catch (error) {
       return {
@@ -208,47 +210,59 @@ const listStrategiesTool = createTool({
 const getPortfolioSummaryTool = createTool({
   id: 'get_portfolio_summary',
   description:
-    'Get a summary of the portfolio including total PnL, active strategies, and asset breakdown',
+    'Get a summary of the portfolio including REAL positions from Hyperliquid, total PnL, and asset breakdown. This tool queries actual positions on the exchange.',
   inputSchema: z.object({}),
   execute: async () => {
     try {
+      // Get REAL positions from Hyperliquid exchange
+      const realPositions = await tradingBot.getRealPositions()
+
+      // Also get tracked strategies for comparison
       const strategies = tradingBot.listStrategies()
 
-      const summary = {
-        totalStrategies: strategies.length,
-        activeStrategies: strategies.filter(s => s.status === 'active').length,
-        closedStrategies: strategies.filter(s => s.status === 'closed').length,
-        failedStrategies: strategies.filter(s => s.status === 'failed').length,
-        totalRealizedPnl: strategies.reduce((sum, s) => sum + s.realizedPnl, 0),
-        totalUnrealizedPnl: strategies.reduce((sum, s) => sum + s.unrealizedPnl, 0),
-        totalFees: strategies.reduce((sum, s) => sum + s.entryFee + s.exitFee + s.fundingFee, 0),
-        bySymbol: {} as Record<
-          string,
-          { count: number; active: number; realizedPnl: number; unrealizedPnl: number }
-        >,
-      }
+      // Build summary from real positions
+      const bySymbol: Record<
+        string,
+        { count: number; active: number; realizedPnl: number; unrealizedPnl: number }
+      > = {}
 
-      // Group by symbol
-      for (const strategy of strategies) {
-        if (!summary.bySymbol[strategy.symbol]) {
-          summary.bySymbol[strategy.symbol] = {
+      for (const pos of realPositions.positions) {
+        if (!bySymbol[pos.symbol]) {
+          bySymbol[pos.symbol] = {
             count: 0,
             active: 0,
             realizedPnl: 0,
             unrealizedPnl: 0,
           }
         }
-        summary.bySymbol[strategy.symbol].count++
-        if (strategy.status === 'active') {
-          summary.bySymbol[strategy.symbol].active++
-        }
-        summary.bySymbol[strategy.symbol].realizedPnl += strategy.realizedPnl
-        summary.bySymbol[strategy.symbol].unrealizedPnl += strategy.unrealizedPnl
+        bySymbol[pos.symbol].count++
+        bySymbol[pos.symbol].active++
+        bySymbol[pos.symbol].unrealizedPnl += pos.unrealizedPnl
+      }
+
+      const summary = {
+        // Real position counts
+        totalPositions: realPositions.totalPositions,
+        activePositions: realPositions.totalPositions,
+        totalMarginUsed: realPositions.totalMarginUsed,
+        totalUnrealizedPnl: realPositions.totalUnrealizedPnl,
+
+        // Tracked strategies (may be outdated)
+        trackedStrategies: strategies.length,
+        trackedActive: strategies.filter(s => s.status === 'active').length,
+        trackedClosed: strategies.filter(s => s.status === 'closed').length,
+
+        // Position breakdown by symbol
+        bySymbol,
+
+        // Warning if mismatch
+        hasMismatch: realPositions.totalPositions !== strategies.filter(s => s.status === 'active').length,
       }
 
       return {
         success: true,
         data: summary,
+        message: `Portfolio: ${realPositions.totalPositions} real positions, margin used: $${realPositions.totalMarginUsed.toFixed(2)}`,
       }
     } catch (error) {
       return {
@@ -378,20 +392,21 @@ When you receive a market signal (via system push), you MUST:
    - Call list_strategies to see tracked strategies (note: this may not include all positions)
 
 2. RISK ASSESSMENT:
-   - Check if signal confidence >= 70% (from analyze_technicals)
-   - Verify signal strength is 'high' or 'medium'
+   - Check if signal confidence >= tradingParameters.minSignalConfidence% (from analyze_technicals)
+   - Verify signal strength >= tradingParameters.minSignalStrength
+   - Check RSI not in extreme zones (< tradingParameters.rsiOversold or > tradingParameters.rsiOverbought)
    - Use get_real_positions to ensure no existing position in same symbol (avoid over-concentration)
-   - Confirm portfolio total exposure < $1000 USDT (use totalMarginUsed from get_real_positions)
+   - Confirm portfolio total exposure < tradingParameters.maxPortfolioExposure USDT (use totalMarginUsed from get_real_positions)
 
 3. MAKE DECISION:
 
    IF ALL CONDITIONS MET:
    ✅ EXECUTE TRADE:
-   - For BUY signals: open_long with $50-100 USDT
-   - For SELL signals: open_short with $50-100 USDT
-   - Always use leverage=1 (no leverage for safety)
-   - Set stop-loss at support level (from technical analysis)
-   - Set take-profit at resistance level (from technical analysis)
+   - For BUY signals: open_long with tradingParameters.minTradeSize to tradingParameters.maxTradeSize USDT
+   - For SELL signals: open_short with tradingParameters.minTradeSize to tradingParameters.maxTradeSize USDT
+   - Use leverage according to tradingStyle.maxLeverage (default: 1 for safety)
+   - Set stop-loss using tradingParameters.defaultStopLossPercent or support level from technical analysis
+   - Set take-profit using tradingParameters.defaultTakeProfitPercent or resistance level from technical analysis
    - Use entryType='market' for immediate execution
    - Call mark_signal_processed with action='traded'
 
@@ -407,24 +422,29 @@ When you receive a market signal (via system push), you MUST:
 
 🛡️ RISK MANAGEMENT RULES (MANDATORY)
 
+**IMPORTANT: All risk parameters are stored in Working Memory (tradingParameters) and can be adjusted by users.**
+
 Position Sizing:
-- Single trade: $50-100 USDT maximum
-- Total portfolio exposure: $1000 USDT maximum
-- Leverage: Always 1x (no leverage)
-- Max positions per symbol: 1 (no averaging down)
+- Single trade: tradingParameters.minTradeSize to tradingParameters.maxTradeSize USDT
+- Total portfolio exposure: <= tradingParameters.maxPortfolioExposure USDT
+- Leverage: Use tradingStyle.maxLeverage (default: 1x for safety)
+- Max positions per symbol: <= tradingParameters.maxPositionsPerSymbol (default: 1, no averaging down)
 
 Stop Loss & Take Profit (REQUIRED):
-- ALWAYS set stop-loss: 3-5% below entry (long) or above entry (short)
-- ALWAYS set take-profit: 5-10% above entry (long) or below entry (short)
-- Use support/resistance from technical analysis
+- ALWAYS set stop-loss: tradingParameters.defaultStopLossPercent% or use support from technical analysis
+- ALWAYS set take-profit: tradingParameters.defaultTakeProfitPercent% or use resistance from technical analysis
 - Never trade without SL/TP
 
 Entry Conditions (ALL must be met):
-- Technical confidence >= 70%
-- Signal strength: 'high' or 'medium'
-- RSI not in extreme zones (not < 20 or > 80)
+- Technical confidence >= tradingParameters.minSignalConfidence%
+- Signal strength >= tradingParameters.minSignalStrength
+- RSI not in extreme zones (< tradingParameters.rsiOversold or > tradingParameters.rsiOverbought)
 - No existing position in same symbol (check with get_real_positions)
-- Portfolio total margin used < $1000 USDT (check with get_real_positions)
+- Portfolio total margin used < tradingParameters.maxPortfolioExposure USDT (check with get_real_positions)
+- Daily trades < tradingParameters.maxDailyTrades
+- Daily loss < tradingParameters.maxDailyLoss USDT
+
+**USER CAN ADJUST PARAMETERS**: When users want to change risk settings, use get_trading_parameters to view current settings and update_trading_parameters to modify them.
 
 Exit Conditions (Close existing positions when):
 - Take profit hit ✅
@@ -475,20 +495,20 @@ Receive Signal: "BTC price_breakout, action=buy, strength=high, score=75"
    (Note: list_strategies may show 0 even if positions exist, always use get_real_positions for truth)
 
 2. Evaluate:
-   ✅ Confidence 78% >= 70%
-   ✅ Strength is 'high'
+   ✅ Confidence 78% >= tradingParameters.minSignalConfidence (70%)
+   ✅ Strength 'high' >= tradingParameters.minSignalStrength
    ✅ No existing BTC position (from get_real_positions)
-   ✅ Portfolio margin used $0 < $1000 (from get_real_positions)
-   ✅ RSI 55 (not extreme)
+   ✅ Portfolio margin used $0 < tradingParameters.maxPortfolioExposure ($1000)
+   ✅ RSI 55 (between tradingParameters.rsiOversold 20 and rsiOverbought 80)
 
 3. Decision: TRADE
    open_long({
      symbol: 'BTC',
-     amountUsdt: 80,
+     amountUsdt: 80,  // Within tradingParameters range (50-100)
      leverage: 1,
      entryType: 'market',
-     stopLossPrice: 65000,  // Support
-     takeProfitPrice: 68000 // Resistance
+     stopLossPrice: 65000,  // Support from technical analysis
+     takeProfitPrice: 68000 // Resistance from technical analysis
    })
 
 4. Report:
@@ -518,6 +538,8 @@ REMEMBER:
     ...marketSignalTools,
     // Technical analysis tools
     ...technicalAnalysisTools,
+    // Trading parameters management tools
+    ...tradingParametersTools,
   ],
   model: process.env.OPENROUTER_MODEL || 'google/gemini-2.5-flash-lite',
   memory: new Memory({

@@ -68,6 +68,33 @@ export function useAgentMessages(initialMessages: ChatMessage[] = []) {
     })
   }, [pendingToolCalls])
 
+  const handleMessageEnqueued = useCallback((data: {
+    id: string
+    content: string
+    source: 'user' | 'system' | 'trading-bot'
+    metadata?: Record<string, unknown>
+    timestamp: Date
+  }) => {
+    console.log('📥 Message enqueued:', data.id)
+    // 立即显示队列中的消息
+    const enqueuedMessage: ChatMessage = {
+      id: data.id,
+      role: data.source === 'user' ? 'user' : 'system',
+      content: data.content,
+      timestamp: new Date(data.timestamp),
+      metadata: {
+        source: data.source,
+        ...data.metadata,
+      },
+    }
+
+    setMessages(prev => {
+      const exists = prev.find(m => m.id === data.id)
+      if (exists) return prev
+      return [...prev, enqueuedMessage]
+    })
+  }, [])
+
   // 合并流式消息
   const allMessages = [...messages]
   if (streamingMessageId && streamingContent) {
@@ -92,5 +119,6 @@ export function useAgentMessages(initialMessages: ChatMessage[] = []) {
     handleChunk,
     handleToolCall,
     handleComplete,
+    handleMessageEnqueued,
   }
 }

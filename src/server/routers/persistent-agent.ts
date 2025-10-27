@@ -226,4 +226,137 @@ export const persistentAgentRouter = router({
       timestamp: new Date(),
     }
   }),
+
+  /**
+   * 订阅实时资产和市场行情
+   * 每隔一段时间推送最新的资产状态和市场价格
+   */
+  subscribeMarketData: publicProcedure.subscription(() => {
+    return observable<{
+      type: 'portfolio' | 'market-prices' | 'error'
+      data: unknown
+      timestamp: string
+    }>(emit => {
+      console.log('📊 Client subscribed to market data')
+
+      let intervalId: NodeJS.Timeout
+
+      const fetchAndEmitData = async () => {
+        try {
+          // 动态导入以避免循环依赖
+          const { TradingBot } = await import('../services/trading-bot')
+          const tradingBot = TradingBot.getInstance()
+
+          // 直接从 Hyperliquid 获取实时持仓数据
+          const info = (tradingBot as any).info
+          const walletAddress = (tradingBot as any).walletAddress
+
+          if (!info || !walletAddress) {
+            throw new Error('Trading bot not properly initialized')
+          }
+
+          // 获取清算所状态（包含所有持仓和余额）
+          const clearinghouseState = await info.clearinghouseState({ user: walletAddress })
+
+          // 解析持仓数据
+          const positions = clearinghouseState.assetPositions
+            .filter((p: any) => parseFloat(p.position.szi) !== 0)
+            .map((p: any) => {
+              const size = parseFloat(p.position.szi)
+              const isLong = size > 0
+              const entryPrice = parseFloat(p.position.entryPx)
+              const unrealizedPnl = parseFloat(p.position.unrealizedPnl)
+              const leverage = parseFloat(p.position.leverage.value)
+              const positionValue = Math.abs(size) * entryPrice
+
+              return {
+                symbol: p.position.coin,
+                side: isLong ? 'long' : 'short',
+                size: Math.abs(size),
+                entryPrice,
+                leverage,
+                unrealizedPnl,
+                positionValue,
+                marginUsed: positionValue / leverage,
+              }
+            })
+
+          // 解析余额数据
+          const accountValue = parseFloat(clearinghouseState.marginSummary.accountValue)
+          const totalMarginUsed = parseFloat(clearinghouseState.marginSummary.totalMarginUsed)
+          const availableBalance = accountValue - totalMarginUsed
+
+          // 计算总盈亏
+          const totalUnrealizedPnl = positions.reduce((sum: number, p: any) => sum + p.unrealizedPnl, 0)
+
+          const portfolioSummary = {
+            // 账户信息
+            accountValue,
+            availableBalance,
+            totalMarginUsed,
+            // 持仓统计
+            totalPositions: positions.length,
+            activePositions: positions.length,
+            totalUnrealizedPnl,
+            // 持仓列表
+            positions,
+          }
+
+          emit.next({
+            type: 'portfolio',
+            data: portfolioSummary,
+            timestamp: new Date().toISOString(),
+          })
+
+          // 获取市场价格（BTC, ETH, SOL）
+          const symbols = ['BTC', 'ETH', 'SOL']
+          const pricesPromises = symbols.map(async symbol => {
+            try {
+              const marketData = await tradingBot.getMarketData(symbol)
+              if (!Array.isArray(marketData)) {
+                return {
+                  symbol: marketData.symbol,
+                  price: marketData.markPrice,
+                  change24h: marketData.dayChange,
+                }
+              }
+              return null
+            } catch (error) {
+              console.error(`Failed to fetch ${symbol} price:`, error)
+              return null
+            }
+          })
+
+          const prices = (await Promise.all(pricesPromises)).filter(p => p !== null)
+
+          emit.next({
+            type: 'market-prices',
+            data: prices,
+            timestamp: new Date().toISOString(),
+          })
+        } catch (error) {
+          console.error('❌ Error fetching market data:', error)
+          emit.next({
+            type: 'error',
+            data: { error: error instanceof Error ? error.message : 'Unknown error' },
+            timestamp: new Date().toISOString(),
+          })
+        }
+      }
+
+      // 立即执行一次
+      fetchAndEmitData()
+
+      // 每10秒更新一次（避免API速率限制）
+      intervalId = setInterval(fetchAndEmitData, 10000)
+
+      // 清理函数
+      return () => {
+        console.log('🔌 Client unsubscribed from market data')
+        if (intervalId) {
+          clearInterval(intervalId)
+        }
+      }
+    })
+  }),
 })
