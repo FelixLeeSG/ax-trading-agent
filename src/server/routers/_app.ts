@@ -1,7 +1,7 @@
 import { router } from '../../trpc/trpc'
 import { exampleRouter } from './example'
 import { chatRouter } from './chat'
-import { tradingRouter } from './trading'
+// import { tradingRouter } from './trading' // Deprecated: Use Agent tools instead
 import { tradingChatRouter } from './trading-chat'
 import { persistentAgentRouter } from './persistent-agent'
 import { marketSignalRouter } from './market-signal'
@@ -13,7 +13,7 @@ import { marketSignalRouter } from './market-signal'
 export const appRouter = router({
   example: exampleRouter,
   chat: chatRouter,
-  trading: tradingRouter,
+  // trading: tradingRouter, // Deprecated: Use Agent tools instead
   tradingChat: tradingChatRouter,
   persistentAgent: persistentAgentRouter,
   marketSignal: marketSignalRouter,

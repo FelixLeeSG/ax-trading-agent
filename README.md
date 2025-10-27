@@ -130,6 +130,30 @@ trpc.persistentAgent.subscribe.subscribe(undefined, {
 const snapshot = await trpc.persistentAgent.getSnapshot.query({ limit: 10 })
 ```
 
+## 部署
+
+### 部署到 Railway（推荐）
+
+Railway 提供自动 GitHub 部署、长期运行服务、SQLite 持久化支持和公网访问。
+
+#### 快速部署步骤：
+
+1. 访问 [railway.app](https://railway.app) 并连接 GitHub 仓库
+2. 配置 Volume 用于 SQLite 持久化（挂载路径：`/data`）
+3. 设置环境变量（详见 [RAILWAY_DEPLOYMENT.md](./RAILWAY_DEPLOYMENT.md)）
+4. 自动部署完成，获取公网 URL
+
+**详细部署指南**: 查看 [RAILWAY_DEPLOYMENT.md](./RAILWAY_DEPLOYMENT.md)
+
+### CI/CD
+
+项目已配置 GitHub Actions 工作流：
+
+- **CI 检查**: 自动运行 lint、类型检查、测试和构建
+- **自动部署**: Push 到 main 分支自动触发 Railway 部署
+
+查看工作流配置：[.github/workflows/](./.github/workflows/)
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
@@ -138,9 +162,3 @@ To learn more about Next.js, take a look at the following resources:
 - [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.

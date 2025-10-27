@@ -16,7 +16,6 @@ import type { AgentMessage, ToolCall } from '../services/persistent-agent-servic
 export const persistentAgentRouter = router({
   /**
    * 获取消息历史快照
-   * 用户连接时获取最近的消息历史
    */
   getSnapshot: publicProcedure
     .input(
@@ -24,8 +23,8 @@ export const persistentAgentRouter = router({
         limit: z.number().min(1).max(50).optional().default(10),
       })
     )
-    .query(({ input }) => {
-      const messages = persistentAgent.getRecentMessages(input.limit)
+    .query(async ({ input }) => {
+      const messages = await persistentAgent.getRecentMessages(input.limit)
       return {
         messages,
         count: messages.length,
@@ -71,10 +70,11 @@ export const persistentAgentRouter = router({
    * - 流式响应片段
    * - 工具调用信息
    * - 处理完成通知
+   * - 处理进度事件
    */
   subscribe: publicProcedure.subscription(() => {
     return observable<{
-      type: 'message' | 'chunk' | 'tool-call' | 'complete' | 'error' | 'message-enqueued' | 'heartbeat'
+      type: 'message' | 'chunk' | 'tool-call' | 'complete' | 'error' | 'message-enqueued' | 'heartbeat' | 'processing-start' | 'step-progress'
       data: unknown
       timestamp: Date
     }>(emit => {
@@ -94,6 +94,33 @@ export const persistentAgentRouter = router({
         emit.next({
           type: 'message-enqueued',
           data: message,
+          timestamp: new Date().toISOString() as any,
+        })
+      }
+
+      // 🔥 新增：处理开始事件
+      const onProcessingStart = (data: { messageId: string; userMessageId: string; timestamp: Date }) => {
+        emit.next({
+          type: 'processing-start',
+          data: {
+            messageId: data.messageId,
+            userMessageId: data.userMessageId,
+            timestamp: data.timestamp.toISOString(),
+          },
+          timestamp: new Date().toISOString() as any,
+        })
+      }
+
+      // 🔥 新增：步骤进度事件
+      const onStepProgress = (data: { messageId: string; stepNumber: number; stepType: string; timestamp: Date }) => {
+        emit.next({
+          type: 'step-progress',
+          data: {
+            messageId: data.messageId,
+            stepNumber: data.stepNumber,
+            stepType: data.stepType,
+            timestamp: data.timestamp.toISOString(),
+          },
           timestamp: new Date().toISOString() as any,
         })
       }
@@ -178,6 +205,8 @@ export const persistentAgentRouter = router({
 
       // 注册事件监听器
       persistentAgent.on('message-enqueued', onMessageEnqueued)
+      persistentAgent.on('processing-start', onProcessingStart)
+      persistentAgent.on('step-progress', onStepProgress)
       persistentAgent.on('message', onMessage)
       persistentAgent.on('chunk', onChunk)
       persistentAgent.on('tool-call', onToolCall)
@@ -189,6 +218,8 @@ export const persistentAgentRouter = router({
         console.log('🔌 Client unsubscribed from persistent agent')
         clearInterval(heartbeatInterval)
         persistentAgent.off('message-enqueued', onMessageEnqueued)
+        persistentAgent.off('processing-start', onProcessingStart)
+        persistentAgent.off('step-progress', onStepProgress)
         persistentAgent.off('message', onMessage)
         persistentAgent.off('chunk', onChunk)
         persistentAgent.off('tool-call', onToolCall)
@@ -208,10 +239,11 @@ export const persistentAgentRouter = router({
   /**
    * 获取所有消息（管理用途）
    */
-  getAllMessages: publicProcedure.query(() => {
+  getAllMessages: publicProcedure.query(async () => {
+    const messages = await persistentAgent.getAllMessages()
     return {
-      messages: persistentAgent.getAllMessages(),
-      count: persistentAgent.getAllMessages().length,
+      messages,
+      count: messages.length,
     }
   }),
 
@@ -240,8 +272,14 @@ export const persistentAgentRouter = router({
       console.log('📊 Client subscribed to market data')
 
       let intervalId: NodeJS.Timeout
+      let isActive = true
 
       const fetchAndEmitData = async () => {
+        // 检查订阅是否仍然活跃
+        if (!isActive) {
+          return
+        }
+
         try {
           // 动态导入以避免循环依赖
           const { TradingBot } = await import('../services/trading-bot')
@@ -302,11 +340,13 @@ export const persistentAgentRouter = router({
             positions,
           }
 
-          emit.next({
-            type: 'portfolio',
-            data: portfolioSummary,
-            timestamp: new Date().toISOString(),
-          })
+          if (isActive) {
+            emit.next({
+              type: 'portfolio',
+              data: portfolioSummary,
+              timestamp: new Date().toISOString(),
+            })
+          }
 
           // 获取市场价格（BTC, ETH, SOL）
           const symbols = ['BTC', 'ETH', 'SOL']
@@ -329,30 +369,42 @@ export const persistentAgentRouter = router({
 
           const prices = (await Promise.all(pricesPromises)).filter(p => p !== null)
 
-          emit.next({
-            type: 'market-prices',
-            data: prices,
-            timestamp: new Date().toISOString(),
-          })
+          if (isActive) {
+            emit.next({
+              type: 'market-prices',
+              data: prices,
+              timestamp: new Date().toISOString(),
+            })
+          }
         } catch (error) {
+          // 对于 429 rate limiting 错误，静默处理（不发送到客户端）
+          if (error instanceof Error && error.message.includes('429')) {
+            console.warn('⚠️  Hyperliquid API rate limit reached, will retry later')
+            return
+          }
+
           console.error('❌ Error fetching market data:', error)
-          emit.next({
-            type: 'error',
-            data: { error: error instanceof Error ? error.message : 'Unknown error' },
-            timestamp: new Date().toISOString(),
-          })
+          // 只在订阅仍活跃时发送错误
+          if (isActive) {
+            emit.next({
+              type: 'error',
+              data: { error: error instanceof Error ? error.message : 'Unknown error' },
+              timestamp: new Date().toISOString(),
+            })
+          }
         }
       }
 
-      // 立即执行一次
-      fetchAndEmitData()
+      // 延迟1秒后执行第一次（避免初始化时的API高峰）
+      setTimeout(fetchAndEmitData, 1000)
 
-      // 每10秒更新一次（避免API速率限制）
-      intervalId = setInterval(fetchAndEmitData, 10000)
+      // 每20秒更新一次（避免API速率限制）
+      intervalId = setInterval(fetchAndEmitData, 20000)
 
       // 清理函数
       return () => {
         console.log('🔌 Client unsubscribed from market data')
+        isActive = false
         if (intervalId) {
           clearInterval(intervalId)
         }

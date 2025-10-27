@@ -1,6 +1,7 @@
 import { createTool } from '@mastra/core'
 import { z } from 'zod'
 import { mastra } from '../index'
+import { getWorkingMemory, updateWorkingMemory } from '../utils/working-memory-init'
 
 /**
  * 获取当前交易参数配置
@@ -21,23 +22,12 @@ export const getTradingParametersTool = createTool({
   }),
   execute: async ({ context, ...params }) => {
     try {
-      const storage = mastra.getStorage()
-      if (!storage) {
-        return {
-          success: false,
-          error: 'Storage not available',
-        }
-      }
+      // 从context获取threadId，如果没有则使用默认值
+      const threadId = (context as any)?.thread || 'shared-agent-thread'
 
       // 获取 Working Memory
-      const memory = await storage.getWorkingMemory({
-        resourceId: 'shared-agent',
-        options: {
-          lastMessages: 0,
-        },
-      })
-
-      const tradingParams = (memory?.value as any)?.tradingParameters
+      const memory = await getWorkingMemory('shared-agent', threadId)
+      const tradingParams = memory?.tradingParameters
 
       if (!tradingParams) {
         return {
@@ -154,23 +144,11 @@ export const updateTradingParametersTool = createTool({
   }),
   execute: async ({ context, ...params }) => {
     try {
-      const storage = mastra.getStorage()
-      if (!storage) {
-        return {
-          success: false,
-          error: 'Storage not available',
-        }
-      }
+      // 从context获取threadId，如果没有则使用默认值
+      const threadId = (context as any)?.thread || 'shared-agent-thread'
 
       // 获取当前 Working Memory
-      const memory = await storage.getWorkingMemory({
-        resourceId: 'shared-agent',
-        options: {
-          lastMessages: 0,
-        },
-      })
-
-      const currentMemory = (memory?.value as any) || {}
+      const currentMemory = (await getWorkingMemory('shared-agent', threadId)) || {}
       const currentParams = currentMemory.tradingParameters || {}
 
       // 合并更新的参数（只更新提供的字段）
@@ -184,19 +162,6 @@ export const updateTradingParametersTool = createTool({
       // 移除 reason 字段（不属于 tradingParameters）
       const { reason, ...paramsToSave } = updatedParams as any
 
-      // 更新 Working Memory
-      await storage.updateWorkingMemory({
-        resourceId: 'shared-agent',
-        value: {
-          ...currentMemory,
-          tradingParameters: paramsToSave,
-          metadata: {
-            lastUpdated: new Date().toISOString(),
-            updateCount: (currentMemory.metadata?.updateCount || 0) + 1,
-          },
-        },
-      })
-
       // 记录修改历史到反思
       const reflection = {
         timestamp: new Date().toISOString(),
@@ -208,13 +173,12 @@ export const updateTradingParametersTool = createTool({
       }
 
       const currentReflections = currentMemory.reflections || []
-      await storage.updateWorkingMemory({
-        resourceId: 'shared-agent',
-        value: {
-          ...currentMemory,
-          tradingParameters: paramsToSave,
-          reflections: [...currentReflections, reflection].slice(-50), // 保留最新50条
-        },
+
+      // 更新 Working Memory（一次性更新所有内容）
+      await updateWorkingMemory(threadId, 'shared-agent', {
+        ...currentMemory,
+        tradingParameters: paramsToSave,
+        reflections: [...currentReflections, reflection].slice(-50), // 保留最新50条
       })
 
       return {

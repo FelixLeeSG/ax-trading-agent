@@ -11,9 +11,7 @@ import {
   VercelChatInput,
   VercelStatusBadge,
   VercelEmptyState,
-  ToolCallCard,
   WorkflowVisualization,
-  ChatMessage,
 } from '@/components/chat'
 import { ThemeToggle } from '@/components/chat/ThemeToggle'
 import { Bot } from 'lucide-react'
@@ -37,7 +35,18 @@ export default function PersistentAgentPage() {
 
   // 自定义 hooks
   const { connectionStatus, handleConnectionChange } = useAgentConnection()
-  const { messages: allMessages, setMessages, handleMessage, handleChunk, handleToolCall, handleComplete, handleMessageEnqueued } = useAgentMessages()
+  const {
+    messages: allMessages,
+    setMessages,
+    handleMessage,
+    handleChunk,
+    handleToolCall,
+    handleComplete,
+    handleMessageEnqueued,
+    handleProcessingStart,
+    handleStepProgress,
+    processingState,
+  } = useAgentMessages()
   const { marketPrices, portfolio, isLoading: marketDataLoading } = useMarketData()
 
   // tRPC queries
@@ -45,6 +54,7 @@ export default function PersistentAgentPage() {
     { limit: 10 },
     { refetchOnWindowFocus: false }
   )
+
   const { data: status } = trpc.persistentAgent.getStatus.useQuery(undefined, {
     refetchInterval: 2000,
   })
@@ -68,6 +78,8 @@ export default function PersistentAgentPage() {
     onComplete: handleComplete,
     onError: handleError,
     onMessageEnqueued: handleMessageEnqueued,
+    onProcessingStart: handleProcessingStart,
+    onStepProgress: handleStepProgress,
     onConnectionChange: handleConnectionChange,
   })
 
@@ -106,7 +118,7 @@ export default function PersistentAgentPage() {
         <VercelChatContainer>
           <VercelChatHeader
         title="持久化交易助手"
-        subtitle="全局共享 AI Agent · 长期记忆 · 实时交易监控"
+        subtitle="全局共享 AI 助手 · 长期记忆 · 实时交易监控"
         actions={
           <>
             <ThemeToggle />
@@ -138,6 +150,14 @@ export default function PersistentAgentPage() {
                 <VercelStatusBadge label="历史" value={`${queueStatus.historySize}/${queueStatus.maxHistorySize}`} />
               </>
             )}
+            {processingState.isProcessing && (
+              <VercelStatusBadge
+                label="工作流步骤"
+                value={`${processingState.stepCount}/5`}
+                variant="success"
+                isAnimated={true}
+              />
+            )}
           </div>
         }
       />
@@ -149,7 +169,7 @@ export default function PersistentAgentPage() {
           <VercelEmptyState
             icon={<Bot className="mx-auto h-12 w-12 text-gray-400" />}
             title="持久化交易助手"
-            description="这是一个全局共享的 AI 助手，具有长期记忆功能。它会自动接收交易系统的状态更新并提供智能分析。"
+            description="全局共享的 AI 助手，具有长期记忆功能，自动接收交易系统状态更新并提供智能分析建议。"
           />
         }
       >
@@ -205,8 +225,8 @@ export default function PersistentAgentPage() {
       </div>
 
       {/* 右侧市场数据面板 */}
-      <div className="w-96 border-l border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-950">
-        <div className="h-full overflow-y-auto p-4">
+      <div className="w-96 border-l border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950">
+        <div className="h-full overflow-y-auto px-6 py-8">
           <MarketDataPanel
             marketPrices={marketPrices}
             portfolio={portfolio || undefined}

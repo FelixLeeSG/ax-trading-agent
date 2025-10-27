@@ -1,0 +1,23 @@
+[build]
+builder = "nixpacks"
+buildCommand = "pnpm install && pnpm build"
+
+[deploy]
+startCommand = "pnpm start"
+healthcheckPath = "/"
+healthcheckTimeout = 100
+restartPolicyType = "on_failure"
+restartPolicyMaxRetries = 10
+
+[[deploy.environmentVariables]]
+name = "NODE_ENV"
+value = "production"
+
+[[deploy.environmentVariables]]
+name = "PORT"
+value = "3000"
+
+# Railway 会自动注入 RAILWAY_VOLUME_MOUNT_PATH
+# 我们将 SQLite 数据库存储在这个路径下
+[[deploy.volumeMounts]]
+mountPath = "/data"

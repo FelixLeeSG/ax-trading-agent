@@ -50,26 +50,29 @@ interface MessageContainerProps {
 
 export function MessageContainer({ children, emptyState, isEmpty, messageCount = 0 }: MessageContainerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
   const [isAtBottom, setIsAtBottom] = useState(true)
   const [newMessageCount, setNewMessageCount] = useState(0)
   const prevMessageCount = useRef(messageCount)
+  const isUserScrolling = useRef(false)
+  const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   // 检查是否在底部
   const checkIfAtBottom = useCallback(() => {
     if (!containerRef.current) return true
 
     const { scrollTop, scrollHeight, clientHeight } = containerRef.current
-    const threshold = 100 // 距离底部100px内算作在底部
+    const threshold = 50 // 距离底部50px内算作在底部
     return scrollHeight - scrollTop - clientHeight < threshold
   }, [])
 
-  // 滚动到底部
-  const scrollToBottom = useCallback(() => {
+  // 滚动到底部（无动画，更流畅）
+  const scrollToBottom = useCallback((smooth = false) => {
     if (!containerRef.current) return
 
     containerRef.current.scrollTo({
       top: containerRef.current.scrollHeight,
-      behavior: 'smooth'
+      behavior: smooth ? 'smooth' : 'auto'
     })
     setNewMessageCount(0)
   }, [])
@@ -80,6 +83,17 @@ export function MessageContainer({ children, emptyState, isEmpty, messageCount =
     if (!container) return
 
     const handleScroll = () => {
+      // 用户主动滚动时标记
+      isUserScrolling.current = true
+
+      if (scrollTimeoutRef.current) {
+        clearTimeout(scrollTimeoutRef.current)
+      }
+
+      scrollTimeoutRef.current = setTimeout(() => {
+        isUserScrolling.current = false
+      }, 150)
+
       const atBottom = checkIfAtBottom()
       setIsAtBottom(atBottom)
       if (atBottom) {
@@ -87,25 +101,58 @@ export function MessageContainer({ children, emptyState, isEmpty, messageCount =
       }
     }
 
-    container.addEventListener('scroll', handleScroll)
-    return () => container.removeEventListener('scroll', handleScroll)
+    container.addEventListener('scroll', handleScroll, { passive: true })
+    return () => {
+      container.removeEventListener('scroll', handleScroll)
+      if (scrollTimeoutRef.current) {
+        clearTimeout(scrollTimeoutRef.current)
+      }
+    }
   }, [checkIfAtBottom])
+
+  // 初始加载时滚动到底部
+  useEffect(() => {
+    if (!isEmpty && messageCount > 0) {
+      // 使用 requestAnimationFrame 确保 DOM 已渲染
+      requestAnimationFrame(() => {
+        scrollToBottom(false)
+      })
+    }
+  }, [isEmpty]) // 只在初始加载时执行
 
   // 监听消息数量变化
   useEffect(() => {
     if (messageCount > prevMessageCount.current) {
       const newCount = messageCount - prevMessageCount.current
 
-      if (isAtBottom) {
-        // 如果在底部，自动滚动
-        scrollToBottom()
-      } else {
+      if (isAtBottom && !isUserScrolling.current) {
+        // 如果在底部且不是用户在滚动，自动滚动到底部
+        requestAnimationFrame(() => {
+          scrollToBottom(false)
+        })
+      } else if (!isAtBottom) {
         // 如果不在底部，增加新消息计数
         setNewMessageCount(prev => prev + newCount)
       }
     }
     prevMessageCount.current = messageCount
   }, [messageCount, isAtBottom, scrollToBottom])
+
+  // 监听内容高度变化（用于流式消息更新）
+  useEffect(() => {
+    const content = contentRef.current
+    if (!content) return
+
+    const resizeObserver = new ResizeObserver(() => {
+      // 只有在底部且不是用户在滚动时才自动滚动
+      if (isAtBottom && !isUserScrolling.current) {
+        scrollToBottom(false)
+      }
+    })
+
+    resizeObserver.observe(content)
+    return () => resizeObserver.disconnect()
+  }, [isAtBottom, scrollToBottom])
 
   return (
     <div ref={containerRef} className="relative flex-1 overflow-y-auto">
@@ -114,13 +161,13 @@ export function MessageContainer({ children, emptyState, isEmpty, messageCount =
           {emptyState}
         </div>
       ) : (
-        <div className="mx-auto max-w-4xl px-6 py-6 space-y-6">{children}</div>
+        <div ref={contentRef} className="mx-auto max-w-4xl px-6 py-6 space-y-6">{children}</div>
       )}
 
       {/* 新消息提示气泡 */}
       {newMessageCount > 0 && (
         <button
-          onClick={scrollToBottom}
+          onClick={() => scrollToBottom(true)}
           className="fixed bottom-24 left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-full bg-gray-900 px-4 py-2 text-sm font-medium text-white shadow-lg transition-all hover:bg-gray-800 hover:shadow-xl dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-gray-200"
         >
           <span>{newMessageCount} 条新消息</span>

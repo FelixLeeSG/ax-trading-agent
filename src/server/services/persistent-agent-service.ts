@@ -3,6 +3,7 @@ import { mastra } from '../mastra'
 import type { Agent } from '@mastra/core/agent'
 import { v4 as uuidv4 } from 'uuid'
 import type { TradingAgentWorkingMemory } from '../mastra/schemas/working-memory.schema'
+import { getWorkingMemory, updateWorkingMemory } from '../mastra/utils/working-memory-init'
 
 /**
  * 消息类型定义
@@ -64,6 +65,8 @@ export class PersistentAgentService extends EventEmitter {
   private readonly sessionId = 'shared-session' // 共享会话 ID
   private lastSummaryTimestamp: Date | null = null
   private messagesSinceLastSummary = 0
+  private isHistoryLoaded = false // 🔥 新增：跟踪历史是否加载完成
+  private historyLoadPromise: Promise<void> | null = null // 🔥 新增：加载Promise
 
   // 自动调起相关
   private lastActivityTime: Date = new Date()
@@ -75,7 +78,7 @@ export class PersistentAgentService extends EventEmitter {
     super()
     this.maxHistorySize = maxHistorySize
     this.initializeAgent()
-    this.loadHistoryFromStorage()
+    this.historyLoadPromise = this.loadHistoryFromStorage() // 🔥 保存 Promise
     this.startAutoTriggerMonitor()
   }
 
@@ -99,65 +102,61 @@ export class PersistentAgentService extends EventEmitter {
   }
 
   /**
-   * 从 Mastra Storage 加载历史消息（异步，不阻塞构造函数）
+   * 从 Mastra Storage 加载历史消息
    */
-  private loadHistoryFromStorage() {
-    // 异步加载，不阻塞构造函数
-    ;(async () => {
-      try {
-        const storage = mastra.getStorage()
-        if (!storage) {
-          console.warn('⚠️ No storage available, starting with empty history')
-          return
+  private async loadHistoryFromStorage(): Promise<void> {
+    try {
+      const storage = mastra.getStorage()
+      if (!storage) {
+        console.warn('⚠️ No storage available')
+        this.isHistoryLoaded = true
+        return
+      }
+
+      const messages = await storage.getMessages({
+        threadId: this.sessionId,
+        resourceId: 'shared-agent',
+        format: 'v2',
+      })
+
+      this.messageHistory = messages.map(msg => {
+        let textContent = ''
+        if (msg.content.content) {
+          textContent = msg.content.content
+        } else if (msg.content.parts && msg.content.parts.length > 0) {
+          textContent = msg.content.parts
+            .filter((part: any) => part.type === 'text')
+            .map((part: any) => part.text)
+            .join(' ')
         }
 
-        // 从 Mastra storage 获取消息历史
-        const messages = await storage.getMessages({
-          threadId: this.sessionId,
-          resourceId: 'shared-agent',
-          format: 'v2',
-        })
+        return {
+          id: msg.id,
+          role: msg.role,
+          content: textContent,
+          timestamp: new Date(msg.createdAt),
+          toolCalls: msg.content.toolInvocations
+            ? msg.content.toolInvocations.map((inv: any) => ({
+                id: inv.toolCallId || uuidv4(),
+                toolId: inv.toolName,
+                input: inv.args || {},
+                output: inv.result,
+                error: undefined,
+                duration: undefined,
+                timestamp: new Date(msg.createdAt),
+              }))
+            : undefined,
+          metadata: msg.content.metadata,
+        }
+      })
 
-        // 转换为 AgentMessage 格式
-        this.messageHistory = messages.map(msg => {
-          // 提取文本内容
-          let textContent = ''
-          if (msg.content.content) {
-            textContent = msg.content.content
-          } else if (msg.content.parts && msg.content.parts.length > 0) {
-            // 从 parts 中提取文本
-            textContent = msg.content.parts
-              .filter((part: any) => part.type === 'text')
-              .map((part: any) => part.text)
-              .join(' ')
-          }
-
-          return {
-            id: msg.id,
-            role: msg.role,
-            content: textContent,
-            timestamp: new Date(msg.createdAt),
-            toolCalls: msg.content.toolInvocations
-              ? msg.content.toolInvocations.map((inv: any) => ({
-                  id: inv.toolCallId || uuidv4(),
-                  toolId: inv.toolName,
-                  input: inv.args || {},
-                  output: inv.result,
-                  error: undefined,
-                  duration: undefined,
-                  timestamp: new Date(msg.createdAt),
-                }))
-              : undefined,
-            metadata: msg.content.metadata,
-          }
-        })
-
-        console.log(`✅ Loaded ${this.messageHistory.length} messages from Mastra storage`)
-      } catch (error) {
-        console.error('❌ Failed to load message history from storage:', error)
-        this.messageHistory = []
-      }
-    })()
+      console.log(`✅ Loaded ${this.messageHistory.length} messages`)
+      this.isHistoryLoaded = true
+    } catch (error) {
+      console.error('❌ Failed to load history:', error)
+      this.messageHistory = []
+      this.isHistoryLoaded = true
+    }
   }
 
   /**
@@ -230,34 +229,23 @@ export class PersistentAgentService extends EventEmitter {
 
     // 根据不同工具提取关键信息
     switch (toolId) {
-      case 'open_long':
-      case 'open_short':
+      case 'open_position':
         metadata.symbol = input.symbol as string
         metadata.amount = input.amountUsdt as number
-        metadata.strategyId = output?.data
-          ? ((output.data as any).strategyId as string)
-          : undefined
-        metadata.status = output?.data ? ((output.data as any).status as string) : 'unknown'
+        const side = (input.side as string) === 'long' ? '多' : '空'
         metadata.summary = error
-          ? `❌ 开${toolId === 'open_long' ? '多' : '空'}失败: ${input.symbol} (${input.amountUsdt} USDT)`
-          : `✅ 开${toolId === 'open_long' ? '多' : '空'}成功: ${input.symbol} (${input.amountUsdt} USDT)`
+          ? `❌ 开${side}失败: ${input.symbol} (${input.amountUsdt} USDT)`
+          : `✅ 开${side}成功: ${input.symbol} (${input.amountUsdt} USDT)`
         break
 
       case 'close_position':
-        metadata.strategyId = input.strategyId as string
-        metadata.summary = error
-          ? `❌ 平仓失败: ${input.strategyId}`
-          : `✅ 平仓成功: ${input.strategyId}`
+        metadata.symbol = input.symbol as string
+        metadata.summary = error ? `❌ 平仓失败: ${input.symbol}` : `✅ 平仓成功: ${input.symbol}`
         break
 
-      case 'get_strategy':
-        metadata.strategyId = input.strategyId as string
-        metadata.summary = `📊 查询策略: ${input.strategyId}`
-        break
-
-      case 'list_strategies':
-        const count = output?.data ? ((output.data as any[]).length || output.count) : 0
-        metadata.summary = `📋 列出策略: ${count} 个`
+      case 'get_position':
+        metadata.symbol = input.symbol as string
+        metadata.summary = `📊 查询仓位: ${input.symbol}`
         break
 
       case 'get_portfolio_summary':
@@ -361,10 +349,21 @@ export class PersistentAgentService extends EventEmitter {
     this.addToHistory(userMessage)
     this.emit('message', userMessage)
 
+    // 🔥 关键修复：提前生成 assistant message ID，确保所有事件使用同一个 ID
+    const assistantMessageId = uuidv4()
+
+    // 🔥 新增：发送开始处理事件
+    this.emit('processing-start', {
+      messageId: assistantMessageId,
+      userMessageId: queuedMessage.id,
+      timestamp: new Date(),
+    })
+
     // 调用 Agent，使用流式响应
     const startTime = Date.now()
     const toolCalls: ToolCall[] = []
     const toolCallTimings = new Map<string, number>() // 记录每个工具调用的开始时间
+    let stepCount = 0
 
     try {
       const stream = await this.agent.stream(queuedMessage.content, {
@@ -374,14 +373,35 @@ export class PersistentAgentService extends EventEmitter {
         },
         maxSteps: 10,
         onStepFinish: (step: any) => {
+          stepCount++
+          // 🔥 新增：发送步骤进度事件
+          this.emit('step-progress', {
+            messageId: assistantMessageId,
+            stepNumber: stepCount,
+            stepType: step.toolCalls && step.toolCalls.length > 0 ? 'tool-call' : 'reasoning',
+            timestamp: new Date(),
+          })
           // 捕获工具调用
           if (step.toolCalls && step.toolCalls.length > 0) {
             for (const toolCallItem of step.toolCalls as any[]) {
               const toolCallStartTime = Date.now()
               const toolCallId = uuidv4()
 
-              const input = (toolCallItem.args || {}) as Record<string, unknown>
-              const output = (toolCallItem.result || undefined) as Record<string, unknown> | undefined
+              // 🔥 修复：尝试多个可能的字段名来获取工具名称
+              const toolName =
+                toolCallItem.toolName ||
+                toolCallItem.name ||
+                toolCallItem.tool ||
+                toolCallItem.type ||
+                'unknown'
+
+              const input = (toolCallItem.args || toolCallItem.arguments || {}) as Record<
+                string,
+                unknown
+              >
+              const output = (toolCallItem.result || toolCallItem.output || undefined) as
+                | Record<string, unknown>
+                | undefined
 
               // 检查是否有错误
               let error: string | undefined
@@ -392,34 +412,29 @@ export class PersistentAgentService extends EventEmitter {
               }
 
               // 提取业务元数据
-              const metadata = this.extractToolMetadata(
-                toolCallItem.toolName || 'unknown',
-                input,
-                output,
-                error
-              )
+              const metadata = this.extractToolMetadata(toolName, input, output, error)
 
               const call: ToolCall = {
                 id: toolCallId,
-                toolId: toolCallItem.toolName || 'unknown',
+                toolId: toolName,
                 input,
                 output,
                 error,
-                duration: step.finishTime && step.startTime
-                  ? step.finishTime - step.startTime
-                  : undefined,
+                duration:
+                  step.finishTime && step.startTime ? step.finishTime - step.startTime : undefined,
                 timestamp: new Date(),
                 metadata,
               }
 
               toolCalls.push(call)
 
-              // 发射工具调用事件（包含消息ID）
+              // 🔥 修复：使用 assistant message ID 而不是用户消息 ID
               this.emit('tool-call', {
-                messageId: queuedMessage.id,
+                messageId: assistantMessageId,
                 toolCall: call,
               })
               console.log(`🔧 Tool called: ${call.toolId}`, {
+                assistantMessageId,
                 input: call.input,
                 output: call.output,
                 error: call.error,
@@ -436,8 +451,9 @@ export class PersistentAgentService extends EventEmitter {
       // 流式发送响应
       for await (const chunk of stream.textStream) {
         fullText += chunk
+        // 🔥 修复：使用 assistant message ID
         this.emit('chunk', {
-          messageId: queuedMessage.id,
+          messageId: assistantMessageId,
           chunk,
           timestamp: new Date(),
         })
@@ -458,9 +474,9 @@ export class PersistentAgentService extends EventEmitter {
       // 生成执行摘要
       const summaries = toolCalls.map(tc => tc.metadata?.summary).filter(Boolean)
 
-      // 添加 Assistant 消息到历史
+      // 🔥 修复：使用提前生成的 assistant message ID
       const assistantMessage: AgentMessage = {
-        id: uuidv4(),
+        id: assistantMessageId,
         role: 'assistant',
         content: fullText,
         timestamp: new Date(),
@@ -480,7 +496,7 @@ export class PersistentAgentService extends EventEmitter {
       this.addToHistory(assistantMessage)
       this.emit('message', assistantMessage)
       this.emit('complete', {
-        messageId: queuedMessage.id,
+        messageId: assistantMessageId, // 🔥 修复：使用 assistant message ID
         response: assistantMessage,
       })
 
@@ -514,14 +530,21 @@ export class PersistentAgentService extends EventEmitter {
   /**
    * 获取最近的消息历史
    */
-  public getRecentMessages(limit = 10): AgentMessage[] {
+  public async getRecentMessages(limit = 10): Promise<AgentMessage[]> {
+    // 等待历史加载完成
+    if (this.historyLoadPromise && !this.isHistoryLoaded) {
+      await this.historyLoadPromise
+    }
     return this.messageHistory.slice(-limit)
   }
 
   /**
    * 获取所有消息历史
    */
-  public getAllMessages(): AgentMessage[] {
+  public async getAllMessages(): Promise<AgentMessage[]> {
+    if (this.historyLoadPromise && !this.isHistoryLoaded) {
+      await this.historyLoadPromise
+    }
     return [...this.messageHistory]
   }
 
@@ -556,14 +579,8 @@ export class PersistentAgentService extends EventEmitter {
         return
       }
 
-      const storage = mastra.getStorage()
-      if (!storage) {
-        console.warn('⚠️ No storage available, skipping conversation summary')
-        return
-      }
-
       // 获取最近的消息（用于生成摘要）
-      const recentMessages = this.getRecentMessages(10)
+      const recentMessages = await this.getRecentMessages(10)
       if (recentMessages.length === 0) {
         return
       }
@@ -571,14 +588,10 @@ export class PersistentAgentService extends EventEmitter {
       console.log(`📝 Generating conversation summary (trigger: ${triggerType})`)
 
       // 获取当前 Working Memory
-      const memory = await storage.getWorkingMemory({
-        resourceId: 'shared-agent',
-        options: {
-          lastMessages: 0, // 我们不需要消息，只需要memory
-        },
-      })
-
-      const currentMemory = (memory?.value || {}) as TradingAgentWorkingMemory
+      const currentMemory = (await getWorkingMemory(
+        'shared-agent',
+        this.sessionId
+      )) as TradingAgentWorkingMemory
       const previousSummaries = currentMemory.conversationSummaries || []
 
       // 获取最近的一次总结作为累积上下文
@@ -597,9 +610,8 @@ ${recentMessages.map(msg => `[${msg.role}]: ${msg.content}`).join('\n')}
 ## 本轮工具调用
 ${recentMessages
   .filter(msg => msg.toolCalls && msg.toolCalls.length > 0)
-  .map(msg =>
-    msg.toolCalls?.map(tc => `- ${tc.metadata?.summary || tc.toolId}`).join('\n')
-  ).join('\n')}
+  .map(msg => msg.toolCalls?.map(tc => `- ${tc.metadata?.summary || tc.toolId}`).join('\n'))
+  .join('\n')}
 
 请以JSON格式返回总结，包含以下字段：
 {
@@ -676,16 +688,9 @@ ${recentMessages
       // 保持最多 30 条总结
       const trimmedSummaries = updatedSummaries.slice(-30)
 
-      await storage.updateWorkingMemory({
-        resourceId: 'shared-agent',
-        value: {
-          ...currentMemory,
-          conversationSummaries: trimmedSummaries,
-          metadata: {
-            lastUpdated: new Date().toISOString(),
-            updateCount: (currentMemory.metadata?.updateCount || 0) + 1,
-          },
-        },
+      await updateWorkingMemory(this.sessionId, 'shared-agent', {
+        ...currentMemory,
+        conversationSummaries: trimmedSummaries,
       })
 
       // 重置计数器
@@ -815,15 +820,16 @@ ${marketSummary}
       })
 
       // 获取当前持仓情况
-      const strategies = tradingBot.listStrategies({ status: 'active' })
-      if (strategies.length > 0) {
+      const positions = await tradingBot.getRealPositions()
+      if (positions.totalPositions > 0) {
         lines.push('')
         lines.push('当前持仓：')
-        strategies.forEach(strategy => {
+        positions.positions.forEach(pos => {
           lines.push(
-            `- ${strategy.symbol} ${strategy.strategyCode === 'open_long' ? '做多' : '做空'}: ` +
-              `$${strategy.amountUsdt} (${strategy.leverage}x), ` +
-              `未实现盈亏: $${strategy.unrealizedPnl.toFixed(2)}`
+            `- ${pos.symbol} ${pos.side === 'long' ? '做多' : '做空'}: ` +
+              `${pos.size} (${pos.leverage}x), ` +
+              `入场价: $${pos.entryPrice.toFixed(2)}, ` +
+              `未实现盈亏: $${pos.unrealizedPnl.toFixed(2)}`
           )
         })
       } else {

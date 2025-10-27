@@ -17,6 +17,8 @@ interface AgentEventHandlers {
     metadata?: Record<string, unknown>
     timestamp: Date
   }) => void
+  onProcessingStart?: (data: { messageId: string; userMessageId: string }) => void
+  onStepProgress?: (data: { messageId: string; stepNumber: number; stepType: string }) => void
   onConnectionChange: (status: 'connected' | 'disconnected' | 'error') => void
 }
 
@@ -54,6 +56,12 @@ export function useAgentSubscription(handlers: AgentEventHandlers) {
             metadata?: Record<string, unknown>
             timestamp: Date
           })
+          break
+        case 'processing-start':
+          handlersRef.current.onProcessingStart?.(event.data as { messageId: string; userMessageId: string })
+          break
+        case 'step-progress':
+          handlersRef.current.onStepProgress?.(event.data as { messageId: string; stepNumber: number; stepType: string })
           break
         case 'message':
           handlersRef.current.onMessage(event.data as ChatMessage)

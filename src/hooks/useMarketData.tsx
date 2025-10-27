@@ -50,7 +50,7 @@ export function useMarketData() {
         setPortfolio(portfolioData)
         setIsLoading(false)
       } else if (event.type === 'error') {
-        console.error('❌ Market data error:', event?.data)
+        // console.error('❌ Market data error:', event?.data)
         setIsLoading(false)
       }
     },
