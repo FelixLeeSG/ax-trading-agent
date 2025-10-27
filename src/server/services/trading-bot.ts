@@ -293,13 +293,27 @@ export class TradingBot extends EventEmitter {
 
     const closeQty = strategy.quantity * (params.closeRatio || 1.0)
 
+    // Get current price for market close
+    let closePrice = params.closePrice || 0
+    if (params.closeType === 'market') {
+      const [mids, meta] = await Promise.all([this.info.allMids(), this.info.meta()])
+      const assetInfo = meta.universe.find(u => u.name === strategy.symbol)
+      if (assetInfo) {
+        const midsRecord = mids as Record<string, string>
+        const currentPrice = parseFloat(midsRecord[assetInfo.name] || '0')
+        // Use slippage for market close
+        closePrice =
+          strategy.strategyCode === 'open_long' ? currentPrice * 0.99 : currentPrice * 1.01
+      }
+    }
+
     // Market close
     const result = await this.exchange.order({
       orders: [
         {
           a: this.getAssetIndex(strategy.symbol),
           b: strategy.strategyCode === 'open_short',
-          p: params.closeType === 'market' ? 0 : params.closePrice || 0,
+          p: closePrice,
           s: closeQty,
           r: true,
           t: {
@@ -458,13 +472,16 @@ export class TradingBot extends EventEmitter {
     // Calculate quantity
     const quantity = (strategy.amountUsdt * strategy.leverage) / currentPrice
 
+    // For market orders, use current price with slippage
+    const orderPrice = strategy.entryType === 'limit' ? strategy.entryPrice! : currentPrice * 1.01
+
     // Place entry order
     const orderResult = await this.exchange.order({
       orders: [
         {
           a: assetIndex,
           b: true,
-          p: strategy.entryType === 'limit' ? strategy.entryPrice! : 0,
+          p: orderPrice,
           s: quantity,
           r: false,
           t: {
@@ -627,12 +644,15 @@ export class TradingBot extends EventEmitter {
 
     const quantity = (strategy.amountUsdt * strategy.leverage) / currentPrice
 
+    // For market orders, use current price with slippage
+    const orderPrice = strategy.entryType === 'limit' ? strategy.entryPrice! : currentPrice * 0.99
+
     const orderResult = await this.exchange.order({
       orders: [
         {
           a: assetIndex,
           b: false,
-          p: strategy.entryType === 'limit' ? strategy.entryPrice! : 0,
+          p: orderPrice,
           s: quantity,
           r: false,
           t: {

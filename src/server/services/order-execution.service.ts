@@ -1,5 +1,4 @@
 import { ExchangeClient, InfoClient } from '@nktkas/hyperliquid'
-import { v4 as uuidv4 } from 'uuid'
 import { HyperliquidUtils } from './hyperliquid-utils'
 import { MarketDataService } from './market-data.service'
 
@@ -46,11 +45,7 @@ export class OrderExecutionService {
   private marketData: MarketDataService
   private logger: OrderLogger
 
-  constructor(
-    exchange: ExchangeClient,
-    info: InfoClient,
-    logger?: OrderLogger
-  ) {
+  constructor(exchange: ExchangeClient, info: InfoClient, logger?: OrderLogger) {
     this.exchange = exchange
     this.info = info
     this.utils = new HyperliquidUtils(info)
@@ -92,7 +87,6 @@ export class OrderExecutionService {
 
       // 3. 处理价格
       let orderPrice: number
-      let actualOrderType = params.orderType
 
       if (params.orderType === 'limit') {
         if (!params.price) {
@@ -112,7 +106,6 @@ export class OrderExecutionService {
           params.side === 'buy' ? currentPrice * (1 + slippage) : currentPrice * (1 - slippage)
 
         orderPrice = await this.utils.formatPrice(params.symbol, priceWithSlippage)
-        actualOrderType = 'limit' // 实际使用限价单
 
         this.logger.debug('市价单转换为限价单', {
           currentPrice,
@@ -139,6 +132,7 @@ export class OrderExecutionService {
 
       // 4. 构建订单参数
       const isBuy = params.side === 'buy'
+      const tif: 'Ioc' | 'Gtc' = params.orderType === 'market' ? 'Ioc' : 'Gtc'
       const orderRequest = {
         orders: [
           {
@@ -149,7 +143,7 @@ export class OrderExecutionService {
             r: params.reduceOnly || false,
             t: {
               limit: {
-                tif: params.orderType === 'market' ? 'Ioc' : 'Gtc',
+                tif,
               },
             },
           },
@@ -189,12 +183,13 @@ export class OrderExecutionService {
           orderId: orderStatus.resting.oid.toString(),
           status: 'resting',
         }
-      } else if ('error' in orderStatus) {
-        this.logger.error('订单失败', orderStatus.error)
+      } else {
+        const errorMsg = (orderStatus as any).error || 'Unknown error'
+        this.logger.error('订单失败', errorMsg)
         return {
           orderId: undefined,
           status: 'error',
-          error: orderStatus.error,
+          error: typeof errorMsg === 'string' ? errorMsg : 'Unknown error',
         }
       }
 
@@ -273,12 +268,13 @@ export class OrderExecutionService {
           orderId: orderStatus.resting.oid.toString(),
           status: 'resting',
         }
-      } else if ('error' in orderStatus) {
-        this.logger.error('触发单失败', orderStatus.error)
+      } else {
+        const errorMsg = (orderStatus as any).error || 'Unknown error'
+        this.logger.error('触发单失败', errorMsg)
         return {
           orderId: undefined,
           status: 'error',
-          error: orderStatus.error,
+          error: typeof errorMsg === 'string' ? errorMsg : 'Unknown error',
         }
       }
 

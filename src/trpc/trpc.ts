@@ -1,5 +1,6 @@
 import { initTRPC } from '@trpc/server'
 import { type FetchCreateContextFnOptions } from '@trpc/server/adapters/fetch'
+import { SuperJSON } from 'superjson'
 
 /**
  * 创建 tRPC 上下文
@@ -15,9 +16,11 @@ export const createContext = async (opts?: FetchCreateContextFnOptions) => {
 export type Context = Awaited<ReturnType<typeof createContext>>
 
 /**
- * 初始化 tRPC
+ * 初始化 tRPC，使用 SuperJSON 处理日期、Map、Set 等复杂类型的序列化
  */
-const t = initTRPC.context<Context>().create()
+const t = initTRPC.context<Context>().create({
+  transformer: SuperJSON,
+})
 
 /**
  * 导出可复用的路由器和过程构建器

@@ -165,22 +165,36 @@ export class PersistentAgentService extends EventEmitter {
           resource: 'shared-agent',
         },
         maxSteps: 10,
-        onStepFinish: (step) => {
+        onStepFinish: (step: any) => {
           // 捕获工具调用
           if (step.toolCalls && step.toolCalls.length > 0) {
-            for (const toolCall of step.toolCalls) {
+            for (const toolCallItem of step.toolCalls as any[]) {
               const call: ToolCall = {
                 id: uuidv4(),
-                toolId: toolCall.toolName,
-                input: toolCall.args as Record<string, unknown>,
-                output: toolCall.result as Record<string, unknown> | undefined,
+                toolId: toolCallItem.toolName || 'unknown',
+                input: (toolCallItem.args || {}) as Record<string, unknown>,
+                output: (toolCallItem.result || undefined) as Record<string, unknown> | undefined,
+                error: undefined,
+                duration: undefined,
                 timestamp: new Date(),
               }
+
+              // Check if the result indicates an error
+              if (call.output && typeof call.output === 'object') {
+                if ('success' in call.output && call.output.success === false) {
+                  call.error = (call.output as { error?: string }).error || 'Tool execution failed'
+                }
+              }
+
               toolCalls.push(call)
 
               // 发射工具调用事件
               this.emit('tool-call', call)
-              console.log(`🔧 Tool called: ${call.toolId}`)
+              console.log(`🔧 Tool called: ${call.toolId}`, {
+                input: call.input,
+                output: call.output,
+                error: call.error,
+              })
             }
           }
         },
@@ -219,7 +233,9 @@ export class PersistentAgentService extends EventEmitter {
         response: assistantMessage,
       })
 
-      console.log(`✅ Message processed: ${queuedMessage.id} (${duration}ms, ${toolCalls.length} tool calls)`)
+      console.log(
+        `✅ Message processed: ${queuedMessage.id} (${duration}ms, ${toolCalls.length} tool calls)`
+      )
     } catch (error) {
       console.error(`❌ Agent error:`, error)
       throw error

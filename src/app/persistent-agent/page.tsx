@@ -88,6 +88,7 @@ export default function PersistentAgentPage() {
   const [streamingMessageId, setStreamingMessageId] = useState<string | null>(null)
   const [streamingContent, setStreamingContent] = useState('')
   const [queueStatus, setQueueStatus] = useState<QueueStatus | null>(null)
+  const [isInitialized, setIsInitialized] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
   // 获取初始快照
@@ -112,12 +113,21 @@ export default function PersistentAgentPage() {
     },
   })
 
-  // 加载初始快照
+  // 加载初始快照（只在第一次加载时执行）
   useEffect(() => {
-    if (snapshot?.messages) {
-      setMessages(snapshot.messages)
+    if (!isInitialized && snapshot?.messages) {
+      const convertedMessages = snapshot.messages.map(msg => ({
+        ...msg,
+        timestamp: new Date(msg.timestamp),
+        toolCalls: msg.toolCalls?.map(tc => ({
+          ...tc,
+          timestamp: new Date(tc.timestamp),
+        })),
+      }))
+      setMessages(convertedMessages)
+      setIsInitialized(true)
     }
-  }, [snapshot])
+  }, [snapshot, isInitialized])
 
   // 更新队列状态
   useEffect(() => {
@@ -205,12 +215,8 @@ export default function PersistentAgentPage() {
         <div className="px-6 py-4">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-2xl font-bold text-slate-800">
-                持久化交易助手 🤖
-              </h1>
-              <p className="text-sm text-slate-500">
-                全局共享 AI Agent · 长期记忆 · 实时交易监控
-              </p>
+              <h1 className="text-2xl font-bold text-slate-800">持久化交易助手 🤖</h1>
+              <p className="text-sm text-slate-500">全局共享 AI Agent · 长期记忆 · 实时交易监控</p>
             </div>
             <div className="flex gap-2">
               <Link
@@ -234,7 +240,7 @@ export default function PersistentAgentPage() {
               <div className="flex items-center gap-1">
                 <div
                   className={`h-2 w-2 rounded-full ${
-                    queueStatus.isProcessing ? 'bg-green-500 animate-pulse' : 'bg-slate-300'
+                    queueStatus.isProcessing ? 'animate-pulse bg-green-500' : 'bg-slate-300'
                   }`}
                 />
                 <span className="text-slate-600">
@@ -259,9 +265,7 @@ export default function PersistentAgentPage() {
           <div className="flex h-full items-center justify-center">
             <div className="text-center">
               <div className="mb-4 text-6xl">🤖</div>
-              <h2 className="mb-2 text-xl font-semibold text-slate-700">
-                持久化交易助手
-              </h2>
+              <h2 className="mb-2 text-xl font-semibold text-slate-700">持久化交易助手</h2>
               <p className="max-w-md text-slate-500">
                 这是一个全局共享的 AI 助手，具有长期记忆功能。
                 <br />
@@ -344,9 +348,7 @@ function MessageBubble({ message }: { message: AgentMessage }) {
         }`}
       >
         <div className="flex items-start gap-3">
-          <div className="text-2xl">
-            {isUser ? '👤' : isSystem ? '⚙️' : '🤖'}
-          </div>
+          <div className="text-2xl">{isUser ? '👤' : isSystem ? '⚙️' : '🤖'}</div>
           <div className="flex-1">
             <div
               className={`mb-1 text-xs font-semibold ${
@@ -388,16 +390,30 @@ function MessageBubble({ message }: { message: AgentMessage }) {
 // 工具调用卡片组件
 function ToolCallCard({ toolCall }: { toolCall: ToolCall }) {
   const [isExpanded, setIsExpanded] = useState(false)
+  const hasError = !!toolCall.error
+  const hasOutput = !!toolCall.output
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+    <div
+      className={`rounded-lg border p-3 ${
+        hasError
+          ? 'border-red-300 bg-red-50'
+          : hasOutput
+            ? 'border-green-300 bg-green-50'
+            : 'border-slate-200 bg-slate-50'
+      }`}
+    >
       <div
         className="flex cursor-pointer items-center justify-between"
         onClick={() => setIsExpanded(!isExpanded)}
       >
         <div className="flex items-center gap-2">
-          <span className="text-lg">🔧</span>
-          <span className="font-semibold text-slate-700">{toolCall.toolId}</span>
+          <span className="text-lg">{hasError ? '⚠️' : '🔧'}</span>
+          <span className={`font-semibold ${hasError ? 'text-red-700' : 'text-slate-700'}`}>
+            {toolCall.toolId}
+          </span>
+          {hasError && <span className="text-xs text-red-600">(执行失败)</span>}
+          {!hasError && hasOutput && <span className="text-xs text-green-600">(已完成)</span>}
           {toolCall.duration && (
             <span className="text-xs text-slate-500">({toolCall.duration}ms)</span>
           )}
@@ -410,12 +426,7 @@ function ToolCallCard({ toolCall }: { toolCall: ToolCall }) {
           stroke="currentColor"
           viewBox="0 0 24 24"
         >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M19 9l-7 7-7-7"
-          />
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
         </svg>
       </div>
 
@@ -423,8 +434,8 @@ function ToolCallCard({ toolCall }: { toolCall: ToolCall }) {
         <div className="mt-3 space-y-2">
           {/* Input */}
           <div>
-            <div className="mb-1 text-xs font-semibold text-slate-600">输入参数:</div>
-            <pre className="overflow-x-auto rounded bg-white p-2 text-xs text-slate-700">
+            <div className="mb-1 text-xs font-semibold text-slate-600">📥 输入参数:</div>
+            <pre className="max-h-60 overflow-auto rounded bg-white p-2 text-xs text-slate-700">
               {JSON.stringify(toolCall.input, null, 2)}
             </pre>
           </div>
@@ -432,8 +443,8 @@ function ToolCallCard({ toolCall }: { toolCall: ToolCall }) {
           {/* Output */}
           {toolCall.output && (
             <div>
-              <div className="mb-1 text-xs font-semibold text-slate-600">输出结果:</div>
-              <pre className="overflow-x-auto rounded bg-white p-2 text-xs text-slate-700">
+              <div className="mb-1 text-xs font-semibold text-green-600">✅ 输出结果:</div>
+              <pre className="max-h-60 overflow-auto rounded bg-white p-2 text-xs text-slate-700">
                 {JSON.stringify(toolCall.output, null, 2)}
               </pre>
             </div>
@@ -442,12 +453,17 @@ function ToolCallCard({ toolCall }: { toolCall: ToolCall }) {
           {/* Error */}
           {toolCall.error && (
             <div>
-              <div className="mb-1 text-xs font-semibold text-red-600">错误:</div>
-              <pre className="overflow-x-auto rounded bg-red-50 p-2 text-xs text-red-700">
+              <div className="mb-1 text-xs font-semibold text-red-600">❌ 错误:</div>
+              <pre className="max-h-60 overflow-auto rounded bg-red-50 p-2 text-xs text-red-700">
                 {toolCall.error}
               </pre>
             </div>
           )}
+
+          {/* Timestamp */}
+          <div className="pt-1 text-xs text-slate-400">
+            执行时间: {new Date(toolCall.timestamp).toLocaleString()}
+          </div>
         </div>
       )}
     </div>

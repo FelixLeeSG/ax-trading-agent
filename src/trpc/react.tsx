@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { httpBatchLink, httpSubscriptionLink, loggerLink, splitLink } from '@trpc/client'
 import { createTRPCReact } from '@trpc/react-query'
 import { useState } from 'react'
+import { SuperJSON } from 'superjson'
 import type { AppRouter } from '@/server/routers/_app'
 
 /**
@@ -44,9 +45,11 @@ export function TRPCProvider({ children }: { children: React.ReactNode }) {
           condition: op => op.type === 'subscription',
           true: httpSubscriptionLink({
             url: `${getBaseUrl()}/api/t`,
+            transformer: SuperJSON,
           }),
           false: httpBatchLink({
             url: `${getBaseUrl()}/api/t`,
+            transformer: SuperJSON,
           }),
         }),
       ],
