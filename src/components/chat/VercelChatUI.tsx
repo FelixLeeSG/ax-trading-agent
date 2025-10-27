@@ -1,0 +1,353 @@
+'use client'
+
+import { ReactNode, useRef, useState, useEffect, useCallback } from 'react'
+import { cn } from '@/lib/utils'
+import { Send, Loader2 } from 'lucide-react'
+
+interface ChatContainerProps {
+  children: ReactNode
+  className?: string
+}
+
+export function ChatContainer({ children, className }: ChatContainerProps) {
+  return (
+    <div className={cn('flex h-screen flex-col bg-white dark:bg-gray-950', className)}>
+      {children}
+    </div>
+  )
+}
+
+interface ChatHeaderProps {
+  title: string
+  subtitle?: string
+  actions?: ReactNode
+  statusBar?: ReactNode
+}
+
+export function ChatHeader({ title, subtitle, actions, statusBar }: ChatHeaderProps) {
+  return (
+    <header className="sticky top-0 z-10 border-b border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950">
+      <div className="mx-auto max-w-4xl px-6 py-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100">{title}</h1>
+            {subtitle && <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">{subtitle}</p>}
+          </div>
+          {actions && <div className="flex gap-2">{actions}</div>}
+        </div>
+        {statusBar && <div className="mt-3">{statusBar}</div>}
+      </div>
+    </header>
+  )
+}
+
+interface MessageContainerProps {
+  children: ReactNode
+  emptyState?: ReactNode
+  isEmpty?: boolean
+  messageCount?: number
+}
+
+export function MessageContainer({ children, emptyState, isEmpty, messageCount = 0 }: MessageContainerProps) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [isAtBottom, setIsAtBottom] = useState(true)
+  const [newMessageCount, setNewMessageCount] = useState(0)
+  const prevMessageCount = useRef(messageCount)
+
+  // 检查是否在底部
+  const checkIfAtBottom = useCallback(() => {
+    if (!containerRef.current) return true
+
+    const { scrollTop, scrollHeight, clientHeight } = containerRef.current
+    const threshold = 100 // 距离底部100px内算作在底部
+    return scrollHeight - scrollTop - clientHeight < threshold
+  }, [])
+
+  // 滚动到底部
+  const scrollToBottom = useCallback(() => {
+    if (!containerRef.current) return
+
+    containerRef.current.scrollTo({
+      top: containerRef.current.scrollHeight,
+      behavior: 'smooth'
+    })
+    setNewMessageCount(0)
+  }, [])
+
+  // 监听滚动事件
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+
+    const handleScroll = () => {
+      const atBottom = checkIfAtBottom()
+      setIsAtBottom(atBottom)
+      if (atBottom) {
+        setNewMessageCount(0)
+      }
+    }
+
+    container.addEventListener('scroll', handleScroll)
+    return () => container.removeEventListener('scroll', handleScroll)
+  }, [checkIfAtBottom])
+
+  // 监听消息数量变化
+  useEffect(() => {
+    if (messageCount > prevMessageCount.current) {
+      const newCount = messageCount - prevMessageCount.current
+
+      if (isAtBottom) {
+        // 如果在底部，自动滚动
+        scrollToBottom()
+      } else {
+        // 如果不在底部，增加新消息计数
+        setNewMessageCount(prev => prev + newCount)
+      }
+    }
+    prevMessageCount.current = messageCount
+  }, [messageCount, isAtBottom, scrollToBottom])
+
+  return (
+    <div ref={containerRef} className="relative flex-1 overflow-y-auto">
+      {isEmpty && emptyState ? (
+        <div className="flex h-full items-center justify-center px-4">
+          {emptyState}
+        </div>
+      ) : (
+        <div className="mx-auto max-w-4xl px-6 py-6 space-y-6">{children}</div>
+      )}
+
+      {/* 新消息提示气泡 */}
+      {newMessageCount > 0 && (
+        <button
+          onClick={scrollToBottom}
+          className="fixed bottom-24 left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-full bg-gray-900 px-4 py-2 text-sm font-medium text-white shadow-lg transition-all hover:bg-gray-800 hover:shadow-xl dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-gray-200"
+        >
+          <span>{newMessageCount} 条新消息</span>
+          <svg
+            className="h-4 w-4"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M19 14l-7 7m0 0l-7-7m7 7V3"
+            />
+          </svg>
+        </button>
+      )}
+    </div>
+  )
+}
+
+interface MessageBubbleProps {
+  role: 'user' | 'assistant' | 'system'
+  content: string
+  timestamp: Date
+  isStreaming?: boolean
+  children?: ReactNode
+}
+
+export function MessageBubble({
+  role,
+  content,
+  timestamp,
+  isStreaming,
+  children,
+}: MessageBubbleProps) {
+  const isUser = role === 'user'
+  const isSystem = role === 'system'
+
+  // Ensure timestamp is a Date object
+  const date = timestamp instanceof Date ? timestamp : new Date(timestamp)
+
+  if (isUser) {
+    // 用户消息：右对齐，带气泡
+    return (
+      <div className="group relative flex justify-end">
+        <div className="flex max-w-[80%] flex-col items-end gap-1">
+          {/* 时间戳 */}
+          <div className="flex items-center gap-2 px-1">
+            <span className="text-xs text-gray-400 dark:text-gray-500">{date.toLocaleTimeString()}</span>
+            <span className="text-xs font-medium text-gray-600 dark:text-gray-400">You</span>
+          </div>
+
+          {/* 消息气泡 */}
+          <div className="rounded-2xl bg-gray-900 px-3.5 py-2.5 text-[13px] text-white shadow-sm dark:bg-gray-100 dark:text-gray-900">
+            <div className="whitespace-pre-wrap leading-relaxed">{content}</div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (isSystem) {
+    // 系统消息：居中，带边框
+    return (
+      <div className="group relative flex justify-center">
+        <div className="flex max-w-[80%] flex-col items-center gap-1">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[13px] text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+            <div className="whitespace-pre-wrap leading-relaxed">{content}</div>
+          </div>
+          <span className="text-xs text-gray-400 dark:text-gray-500">{date.toLocaleTimeString()}</span>
+        </div>
+      </div>
+    )
+  }
+
+  // Assistant消息：左对齐，无气泡背景
+  return (
+    <div className="group relative">
+      <div className="flex flex-col gap-1">
+        {/* 时间戳 */}
+        <div className="flex items-center gap-2 px-1">
+          <span className="text-xs font-medium text-gray-900 dark:text-gray-100">Assistant</span>
+          <span className="text-xs text-gray-400 dark:text-gray-500">{date.toLocaleTimeString()}</span>
+        </div>
+
+        {/* 消息内容 - 无气泡背景 */}
+        <div className="text-[13px] text-gray-900 dark:text-gray-100">
+          <div className="whitespace-pre-wrap leading-relaxed">
+            {content}
+            {isStreaming && (
+              <span className="ml-1 inline-block h-4 w-0.5 animate-pulse bg-gray-900 dark:bg-gray-100" />
+            )}
+          </div>
+
+          {/* Additional Content */}
+          {children && <div className="mt-3">{children}</div>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+interface ChatInputProps {
+  value: string
+  onChange: (value: string) => void
+  onSubmit: () => void
+  placeholder?: string
+  disabled?: boolean
+  isLoading?: boolean
+  hint?: string
+}
+
+export function ChatInput({
+  value,
+  onChange,
+  onSubmit,
+  placeholder = '发送消息...',
+  disabled = false,
+  isLoading = false,
+  hint,
+}: ChatInputProps) {
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      onSubmit()
+    }
+  }
+
+  return (
+    <div className="border-t border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950">
+      <div className="mx-auto max-w-4xl px-6 py-4">
+        <div className="flex items-stretch gap-2">
+          <textarea
+            value={value}
+            onChange={e => onChange(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder={placeholder}
+            disabled={disabled || isLoading}
+            rows={1}
+            className={cn(
+              'flex-1 resize-none rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm',
+              'placeholder:text-gray-400',
+              'focus:border-gray-400 focus:outline-none focus:ring-1 focus:ring-gray-400',
+              'disabled:cursor-not-allowed disabled:opacity-50',
+              'transition-colors',
+              'dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:placeholder:text-gray-500',
+              'dark:focus:border-gray-600 dark:focus:ring-gray-600'
+            )}
+            style={{ minHeight: '48px', maxHeight: '200px' }}
+          />
+          <button
+            onClick={onSubmit}
+            disabled={!value.trim() || disabled || isLoading}
+            className={cn(
+              'flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg',
+              'bg-gray-900 text-white',
+              'hover:bg-gray-800',
+              'disabled:cursor-not-allowed disabled:opacity-50',
+              'transition-colors',
+              'dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-gray-200'
+            )}
+          >
+            {isLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Send className="h-4 w-4" />
+            )}
+          </button>
+        </div>
+        {hint && <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{hint}</p>}
+      </div>
+    </div>
+  )
+}
+
+interface StatusBadgeProps {
+  label: string
+  value: string | number
+  variant?: 'default' | 'success' | 'warning'
+  isAnimated?: boolean
+}
+
+export function StatusBadge({
+  label,
+  value,
+  variant = 'default',
+  isAnimated = false,
+}: StatusBadgeProps) {
+  const variants = {
+    default: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
+    success: 'bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300',
+    warning: 'bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
+  }
+
+  return (
+    <div
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium',
+        variants[variant]
+      )}
+    >
+      {variant === 'success' && isAnimated && (
+        <span className="relative flex h-2 w-2">
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75 dark:bg-green-500"></span>
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-green-500 dark:bg-green-400"></span>
+        </span>
+      )}
+      <span className="text-gray-600 dark:text-gray-400">{label}:</span>
+      <span className="font-semibold">{value}</span>
+    </div>
+  )
+}
+
+interface EmptyStateProps {
+  icon?: ReactNode
+  title: string
+  description: string
+}
+
+export function EmptyState({ icon, title, description }: EmptyStateProps) {
+  return (
+    <div className="text-center">
+      {icon && <div className="mb-4">{icon}</div>}
+      <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">{title}</h2>
+      <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">{description}</p>
+    </div>
+  )
+}

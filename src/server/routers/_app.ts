@@ -4,6 +4,7 @@ import { chatRouter } from './chat'
 import { tradingRouter } from './trading'
 import { tradingChatRouter } from './trading-chat'
 import { persistentAgentRouter } from './persistent-agent'
+import { marketSignalRouter } from './market-signal'
 
 /**
  * 主路由器
@@ -15,6 +16,7 @@ export const appRouter = router({
   trading: tradingRouter,
   tradingChat: tradingChatRouter,
   persistentAgent: persistentAgentRouter,
+  marketSignal: marketSignalRouter,
   // 在这里添加更多路由
 })
 

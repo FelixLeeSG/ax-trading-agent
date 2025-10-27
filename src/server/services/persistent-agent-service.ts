@@ -2,6 +2,7 @@ import { EventEmitter } from 'events'
 import { mastra } from '../mastra'
 import type { Agent } from '@mastra/core/agent'
 import { v4 as uuidv4 } from 'uuid'
+import type { TradingAgentWorkingMemory } from '../mastra/schemas/working-memory.schema'
 
 /**
  * 消息类型定义
@@ -23,6 +24,15 @@ export interface ToolCall {
   error?: string
   duration?: number
   timestamp: Date
+  metadata?: {
+    summary?: string // 执行摘要
+    strategyId?: string // 相关策略 ID
+    symbol?: string // 交易对
+    amount?: number // 金额
+    price?: number // 价格
+    status?: string // 状态
+    [key: string]: unknown // 其他自定义字段
+  }
 }
 
 export interface QueuedMessage {
@@ -52,12 +62,21 @@ export class PersistentAgentService extends EventEmitter {
   private readonly maxHistorySize: number
   private readonly agentId = 'persistent-trading-agent'
   private readonly sessionId = 'shared-session' // 共享会话 ID
+  private lastSummaryTimestamp: Date | null = null
+  private messagesSinceLastSummary = 0
+
+  // 自动调起相关
+  private lastActivityTime: Date = new Date()
+  private autoTriggerInterval?: NodeJS.Timeout
+  private readonly autoTriggerCheckInterval = 30000 // 每 30 秒检查一次
+  private readonly inactivityThreshold = 120000 // 2 分钟无活动则自动调起
 
   private constructor(maxHistorySize = 50) {
     super()
     this.maxHistorySize = maxHistorySize
     this.initializeAgent()
     this.loadHistoryFromStorage()
+    this.startAutoTriggerMonitor()
   }
 
   public static getInstance(maxHistorySize = 50): PersistentAgentService {
@@ -199,6 +218,125 @@ export class PersistentAgentService extends EventEmitter {
   }
 
   /**
+   * 从工具调用中提取业务元数据
+   */
+  private extractToolMetadata(
+    toolId: string,
+    input: Record<string, unknown>,
+    output?: Record<string, unknown>,
+    error?: string
+  ): ToolCall['metadata'] {
+    const metadata: ToolCall['metadata'] = {}
+
+    // 根据不同工具提取关键信息
+    switch (toolId) {
+      case 'open_long':
+      case 'open_short':
+        metadata.symbol = input.symbol as string
+        metadata.amount = input.amountUsdt as number
+        metadata.strategyId = output?.data
+          ? ((output.data as any).strategyId as string)
+          : undefined
+        metadata.status = output?.data ? ((output.data as any).status as string) : 'unknown'
+        metadata.summary = error
+          ? `❌ 开${toolId === 'open_long' ? '多' : '空'}失败: ${input.symbol} (${input.amountUsdt} USDT)`
+          : `✅ 开${toolId === 'open_long' ? '多' : '空'}成功: ${input.symbol} (${input.amountUsdt} USDT)`
+        break
+
+      case 'close_position':
+        metadata.strategyId = input.strategyId as string
+        metadata.summary = error
+          ? `❌ 平仓失败: ${input.strategyId}`
+          : `✅ 平仓成功: ${input.strategyId}`
+        break
+
+      case 'get_strategy':
+        metadata.strategyId = input.strategyId as string
+        metadata.summary = `📊 查询策略: ${input.strategyId}`
+        break
+
+      case 'list_strategies':
+        const count = output?.data ? ((output.data as any[]).length || output.count) : 0
+        metadata.summary = `📋 列出策略: ${count} 个`
+        break
+
+      case 'get_portfolio_summary':
+        const totalPnl = output?.data
+          ? ((output.data as any).totalRealizedPnl || 0) +
+            ((output.data as any).totalUnrealizedPnl || 0)
+          : 0
+        metadata.summary = `💼 投资组合摘要 (总PnL: ${totalPnl.toFixed(2)} USDT)`
+        break
+
+      case 'get_market_data':
+        metadata.symbol = input.symbol as string
+        const price = output?.data
+          ? Array.isArray(output.data)
+            ? (output.data[0] as any)?.markPrice
+            : (output.data as any)?.markPrice
+          : undefined
+        metadata.price = price
+        metadata.summary = input.symbol
+          ? `📈 ${input.symbol} 市场数据 (价格: ${price || 'N/A'})`
+          : `📈 市场数据 (${output?.count || 0} 个币种)`
+        break
+
+      // 市场信号工具
+      case 'get_market_signals':
+        const signalCount = output?.count || 0
+        metadata.summary = `🔔 获取市场信号: ${signalCount} 个信号`
+        break
+
+      case 'get_current_prices':
+        const pricesCount = output?.count || 0
+        metadata.summary = `💹 获取实时价格: ${pricesCount} 个币种`
+        break
+
+      case 'analyze_market_signal':
+        const analyzeSymbol = input.symbol as string
+        metadata.symbol = analyzeSymbol
+        metadata.summary = `🔍 分析市场信号: ${analyzeSymbol}`
+        break
+
+      case 'mark_signal_processed':
+        const signalId = input.signalId as string
+        const action = input.action as string
+        metadata.summary = `✓ 标记信号已处理 (${action})`
+        break
+
+      // 技术分析工具
+      case 'get_kline_data':
+        const klineSymbol = input.symbol as string
+        const days = input.days || 7
+        metadata.symbol = klineSymbol
+        metadata.summary = `📊 获取K线数据: ${klineSymbol} (${days}天)`
+        break
+
+      case 'get_technical_indicators':
+        const indicatorSymbol = input.symbol as string
+        metadata.symbol = indicatorSymbol
+        metadata.summary = `📉 计算技术指标: ${indicatorSymbol}`
+        break
+
+      case 'analyze_technicals':
+        const techSymbol = input.symbol as string
+        metadata.symbol = techSymbol
+        // 尝试从输出中获取趋势和置信度
+        const trend = output?.data ? (output.data as any).trend : undefined
+        const confidence = output?.data ? (output.data as any).confidence : undefined
+        metadata.summary = confidence
+          ? `🎯 技术分析: ${techSymbol} (${trend}, ${confidence}%)`
+          : `🎯 技术分析: ${techSymbol}`
+        break
+
+      default:
+        metadata.summary = `🔧 ${toolId}`
+    }
+
+    return metadata
+  }
+
+  /**
    * 处理单个消息
    */
   private async processMessage(queuedMessage: QueuedMessage) {
@@ -206,13 +344,19 @@ export class PersistentAgentService extends EventEmitter {
       throw new Error('Agent not initialized')
     }
 
+    // 更新最后活动时间
+    this.lastActivityTime = new Date()
+
     // 添加用户消息到历史
     const userMessage: AgentMessage = {
       id: queuedMessage.id,
       role: queuedMessage.source === 'user' ? 'user' : 'system',
       content: queuedMessage.content,
       timestamp: queuedMessage.timestamp,
-      metadata: queuedMessage.metadata,
+      metadata: {
+        source: queuedMessage.source,
+        ...queuedMessage.metadata,
+      },
     }
     this.addToHistory(userMessage)
     this.emit('message', userMessage)
@@ -220,6 +364,7 @@ export class PersistentAgentService extends EventEmitter {
     // 调用 Agent，使用流式响应
     const startTime = Date.now()
     const toolCalls: ToolCall[] = []
+    const toolCallTimings = new Map<string, number>() // 记录每个工具调用的开始时间
 
     try {
       const stream = await this.agent.stream(queuedMessage.content, {
@@ -232,31 +377,54 @@ export class PersistentAgentService extends EventEmitter {
           // 捕获工具调用
           if (step.toolCalls && step.toolCalls.length > 0) {
             for (const toolCallItem of step.toolCalls as any[]) {
-              const call: ToolCall = {
-                id: uuidv4(),
-                toolId: toolCallItem.toolName || 'unknown',
-                input: (toolCallItem.args || {}) as Record<string, unknown>,
-                output: (toolCallItem.result || undefined) as Record<string, unknown> | undefined,
-                error: undefined,
-                duration: undefined,
-                timestamp: new Date(),
+              const toolCallStartTime = Date.now()
+              const toolCallId = uuidv4()
+
+              const input = (toolCallItem.args || {}) as Record<string, unknown>
+              const output = (toolCallItem.result || undefined) as Record<string, unknown> | undefined
+
+              // 检查是否有错误
+              let error: string | undefined
+              if (output && typeof output === 'object') {
+                if ('success' in output && output.success === false) {
+                  error = (output as { error?: string }).error || 'Tool execution failed'
+                }
               }
 
-              // Check if the result indicates an error
-              if (call.output && typeof call.output === 'object') {
-                if ('success' in call.output && call.output.success === false) {
-                  call.error = (call.output as { error?: string }).error || 'Tool execution failed'
-                }
+              // 提取业务元数据
+              const metadata = this.extractToolMetadata(
+                toolCallItem.toolName || 'unknown',
+                input,
+                output,
+                error
+              )
+
+              const call: ToolCall = {
+                id: toolCallId,
+                toolId: toolCallItem.toolName || 'unknown',
+                input,
+                output,
+                error,
+                duration: step.finishTime && step.startTime
+                  ? step.finishTime - step.startTime
+                  : undefined,
+                timestamp: new Date(),
+                metadata,
               }
 
               toolCalls.push(call)
 
-              // 发射工具调用事件
-              this.emit('tool-call', call)
+              // 发射工具调用事件（包含消息ID）
+              this.emit('tool-call', {
+                messageId: queuedMessage.id,
+                toolCall: call,
+              })
               console.log(`🔧 Tool called: ${call.toolId}`, {
                 input: call.input,
                 output: call.output,
                 error: call.error,
+                duration: call.duration,
+                metadata: call.metadata,
               })
             }
           }
@@ -277,6 +445,19 @@ export class PersistentAgentService extends EventEmitter {
 
       const duration = Date.now() - startTime
 
+      // 构建增强的 metadata
+      const successCount = toolCalls.filter(tc => !tc.error).length
+      const failureCount = toolCalls.filter(tc => tc.error).length
+      const strategyIds = new Set(
+        toolCalls.map(tc => tc.metadata?.strategyId).filter((id): id is string => !!id)
+      )
+      const symbols = new Set(
+        toolCalls.map(tc => tc.metadata?.symbol).filter((s): s is string => !!s)
+      )
+
+      // 生成执行摘要
+      const summaries = toolCalls.map(tc => tc.metadata?.summary).filter(Boolean)
+
       // 添加 Assistant 消息到历史
       const assistantMessage: AgentMessage = {
         id: uuidv4(),
@@ -287,6 +468,13 @@ export class PersistentAgentService extends EventEmitter {
         metadata: {
           duration,
           toolCallCount: toolCalls.length,
+          successCount,
+          failureCount,
+          strategyIds: Array.from(strategyIds),
+          symbols: Array.from(symbols),
+          summaries,
+          userIntent: queuedMessage.content.substring(0, 100), // 用户意图简述
+          hasError: failureCount > 0,
         },
       }
       this.addToHistory(assistantMessage)
@@ -297,8 +485,14 @@ export class PersistentAgentService extends EventEmitter {
       })
 
       console.log(
-        `✅ Message processed: ${queuedMessage.id} (${duration}ms, ${toolCalls.length} tool calls)`
+        `✅ Message processed: ${queuedMessage.id} (${duration}ms, ${toolCalls.length} tool calls, ${successCount} success, ${failureCount} failed)`
       )
+
+      // 增加消息计数
+      this.messagesSinceLastSummary += 2 // user + assistant
+
+      // 在处理完消息后触发对话总结
+      await this.summarizeConversation(queuedMessage.source === 'user' ? 'user_question' : 'signal')
     } catch (error) {
       console.error(`❌ Agent error:`, error)
       throw error
@@ -348,6 +542,315 @@ export class PersistentAgentService extends EventEmitter {
       isProcessing: this.isProcessing,
       historySize: this.messageHistory.length,
       maxHistorySize: this.maxHistorySize,
+    }
+  }
+
+  /**
+   * 总结对话内容并更新到 Working Memory
+   * 在每次外部输入（用户提问或信号）后触发
+   */
+  private async summarizeConversation(triggerType: 'signal' | 'user_question' | 'periodic') {
+    try {
+      if (!this.agent) {
+        console.warn('⚠️ Agent not initialized, skipping conversation summary')
+        return
+      }
+
+      const storage = mastra.getStorage()
+      if (!storage) {
+        console.warn('⚠️ No storage available, skipping conversation summary')
+        return
+      }
+
+      // 获取最近的消息（用于生成摘要）
+      const recentMessages = this.getRecentMessages(10)
+      if (recentMessages.length === 0) {
+        return
+      }
+
+      console.log(`📝 Generating conversation summary (trigger: ${triggerType})`)
+
+      // 获取当前 Working Memory
+      const memory = await storage.getWorkingMemory({
+        resourceId: 'shared-agent',
+        options: {
+          lastMessages: 0, // 我们不需要消息，只需要memory
+        },
+      })
+
+      const currentMemory = (memory?.value || {}) as TradingAgentWorkingMemory
+      const previousSummaries = currentMemory.conversationSummaries || []
+
+      // 获取最近的一次总结作为累积上下文
+      const lastSummary = previousSummaries[previousSummaries.length - 1]
+
+      // 构建总结提示词
+      const summaryPrompt = `
+你是一个专业的对话总结助手。请分析以下对话内容，生成一份结构化的总结。
+
+## 之前的累积上下文
+${lastSummary ? lastSummary.cumulativeContext : '（首次总结）'}
+
+## 本轮对话内容
+${recentMessages.map(msg => `[${msg.role}]: ${msg.content}`).join('\n')}
+
+## 本轮工具调用
+${recentMessages
+  .filter(msg => msg.toolCalls && msg.toolCalls.length > 0)
+  .map(msg =>
+    msg.toolCalls?.map(tc => `- ${tc.metadata?.summary || tc.toolId}`).join('\n')
+  ).join('\n')}
+
+请以JSON格式返回总结，包含以下字段：
+{
+  "currentRoundSummary": "本轮对话的简要摘要（2-3句话）",
+  "cumulativeContext": "结合之前的上下文和本轮内容的累积摘要（保持简洁，3-5句话）",
+  "keyDecisions": ["本轮的关键决策1", "关键决策2"],
+  "keyActions": ["本轮的关键行动1", "关键行动2"],
+  "importantInfo": ["需要长期记住的重要信息1", "重要信息2"]
+}
+
+注意：
+1. currentRoundSummary 应该总结本轮对话的主要内容和目的
+2. cumulativeContext 应该整合之前的上下文和本轮内容，保持连贯性
+3. keyDecisions 记录用户或Agent做出的重要决策
+4. keyActions 记录实际执行的操作（如开仓、平仓等）
+5. importantInfo 记录需要在未来对话中记住的关键信息（如用户偏好、市场观点等）
+`
+
+      // 使用 Agent 生成总结（不使用 stream，直接获取结果）
+      const summaryResponse = await this.agent.generate(summaryPrompt.trim(), {
+        memory: {
+          thread: this.sessionId,
+          resource: 'shared-agent',
+        },
+        maxSteps: 1,
+      })
+
+      // 解析 JSON 响应
+      let summaryData: {
+        currentRoundSummary: string
+        cumulativeContext: string
+        keyDecisions: string[]
+        keyActions: string[]
+        importantInfo: string[]
+      }
+
+      try {
+        // 尝试从响应中提取 JSON
+        const responseText = summaryResponse.text || ''
+        const jsonMatch = responseText.match(/\{[\s\S]*\}/)
+        if (jsonMatch) {
+          summaryData = JSON.parse(jsonMatch[0])
+        } else {
+          throw new Error('No JSON found in response')
+        }
+      } catch (parseError) {
+        console.error('❌ Failed to parse summary JSON:', parseError)
+        // 使用默认值
+        summaryData = {
+          currentRoundSummary: recentMessages.map(m => m.content.substring(0, 50)).join('; '),
+          cumulativeContext: lastSummary?.cumulativeContext || '对话刚开始',
+          keyDecisions: [],
+          keyActions: recentMessages
+            .filter(m => m.toolCalls && m.toolCalls.length > 0)
+            .flatMap(m => m.toolCalls?.map(tc => tc.metadata?.summary || tc.toolId) || []),
+          importantInfo: [],
+        }
+      }
+
+      // 创建新的对话总结
+      const newSummary = {
+        timestamp: new Date().toISOString(),
+        triggerType,
+        currentRoundSummary: summaryData.currentRoundSummary,
+        cumulativeContext: summaryData.cumulativeContext,
+        keyDecisions: summaryData.keyDecisions,
+        keyActions: summaryData.keyActions,
+        importantInfo: summaryData.importantInfo,
+        messageCount: this.messagesSinceLastSummary,
+      }
+
+      // 更新 Working Memory
+      const updatedSummaries = [...previousSummaries, newSummary]
+      // 保持最多 30 条总结
+      const trimmedSummaries = updatedSummaries.slice(-30)
+
+      await storage.updateWorkingMemory({
+        resourceId: 'shared-agent',
+        value: {
+          ...currentMemory,
+          conversationSummaries: trimmedSummaries,
+          metadata: {
+            lastUpdated: new Date().toISOString(),
+            updateCount: (currentMemory.metadata?.updateCount || 0) + 1,
+          },
+        },
+      })
+
+      // 重置计数器
+      this.lastSummaryTimestamp = new Date()
+      this.messagesSinceLastSummary = 0
+
+      console.log('✅ Conversation summary saved to Working Memory')
+      console.log('📊 Summary:', {
+        triggerType,
+        messageCount: newSummary.messageCount,
+        keyDecisions: newSummary.keyDecisions.length,
+        keyActions: newSummary.keyActions.length,
+        importantInfo: newSummary.importantInfo.length,
+      })
+
+      // 发射总结完成事件
+      this.emit('summary-generated', newSummary)
+    } catch (error) {
+      console.error('❌ Failed to generate conversation summary:', error)
+      // 不抛出错误，避免影响主流程
+    }
+  }
+
+  /**
+   * 启动自动调起监控器
+   */
+  private startAutoTriggerMonitor() {
+    this.autoTriggerInterval = setInterval(() => {
+      this.checkAndAutoTrigger()
+    }, this.autoTriggerCheckInterval)
+
+    console.log('✅ Auto-trigger monitor started')
+    console.log(`   Check interval: ${this.autoTriggerCheckInterval / 1000}s`)
+    console.log(`   Inactivity threshold: ${this.inactivityThreshold / 1000}s`)
+  }
+
+  /**
+   * 停止自动调起监控器
+   */
+  public stopAutoTriggerMonitor() {
+    if (this.autoTriggerInterval) {
+      clearInterval(this.autoTriggerInterval)
+      this.autoTriggerInterval = undefined
+      console.log('🛑 Auto-trigger monitor stopped')
+    }
+  }
+
+  /**
+   * 检查是否需要自动调起
+   */
+  private async checkAndAutoTrigger() {
+    try {
+      const now = new Date()
+      const timeSinceLastActivity = now.getTime() - this.lastActivityTime.getTime()
+
+      // 如果正在处理消息，不自动调起
+      if (this.isProcessing) {
+        return
+      }
+
+      // 如果距离上次活动超过阈值，自动调起
+      if (timeSinceLastActivity >= this.inactivityThreshold) {
+        console.log(`⏰ Auto-trigger: ${timeSinceLastActivity / 1000}s since last activity`)
+        await this.autoTriggerWithMarketData()
+      }
+    } catch (error) {
+      console.error('❌ Auto-trigger check failed:', error)
+    }
+  }
+
+  /**
+   * 自动调起：获取最新行情并发送给 Agent
+   */
+  private async autoTriggerWithMarketData() {
+    try {
+      // 获取最新市场摘要
+      const marketSummary = await this.getLatestMarketSummary()
+
+      // 构建自动调起消息
+      const message = `【自动市场更新】
+
+${marketSummary}
+
+请根据当前市场情况，评估是否需要调整现有策略或开启新的交易机会。`
+
+      console.log('🤖 Auto-triggering agent with market data...')
+
+      // 发送消息到队列（标记为 system 来源）
+      await this.enqueueMessage(message, 'system', {
+        autoTriggered: true,
+        triggerReason: 'inactivity',
+      })
+    } catch (error) {
+      console.error('❌ Auto-trigger with market data failed:', error)
+    }
+  }
+
+  /**
+   * 获取最新市场摘要
+   */
+  private async getLatestMarketSummary(): Promise<string> {
+    try {
+      // 动态导入 TradingBot 以避免循环依赖
+      const { TradingBot } = await import('./trading-bot')
+      const tradingBot = TradingBot.getInstance()
+
+      // 获取主要币种的市场数据
+      const symbols = ['BTC', 'ETH', 'SOL']
+      const marketDataPromises = symbols.map(symbol =>
+        tradingBot.getMarketData(symbol).catch(err => {
+          console.error(`Failed to get market data for ${symbol}:`, err)
+          return null
+        })
+      )
+
+      const marketDataResults = await Promise.all(marketDataPromises)
+
+      // 构建市场摘要
+      const lines: string[] = ['当前市场行情：']
+
+      marketDataResults.forEach((data, index) => {
+        if (data && !Array.isArray(data)) {
+          lines.push(`- ${data.symbol}: $${data.markPrice.toFixed(2)}`)
+        } else {
+          lines.push(`- ${symbols[index]}: 数据获取失败`)
+        }
+      })
+
+      // 获取当前持仓情况
+      const strategies = tradingBot.listStrategies({ status: 'active' })
+      if (strategies.length > 0) {
+        lines.push('')
+        lines.push('当前持仓：')
+        strategies.forEach(strategy => {
+          lines.push(
+            `- ${strategy.symbol} ${strategy.strategyCode === 'open_long' ? '做多' : '做空'}: ` +
+              `$${strategy.amountUsdt} (${strategy.leverage}x), ` +
+              `未实现盈亏: $${strategy.unrealizedPnl.toFixed(2)}`
+          )
+        })
+      } else {
+        lines.push('')
+        lines.push('当前无持仓')
+      }
+
+      return lines.join('\n')
+    } catch (error) {
+      console.error('❌ Failed to get market summary:', error)
+      return '市场数据获取失败，请检查交易服务状态。'
+    }
+  }
+
+  /**
+   * 获取自动调起状态
+   */
+  public getAutoTriggerStatus() {
+    const now = new Date()
+    const timeSinceLastActivity = now.getTime() - this.lastActivityTime.getTime()
+
+    return {
+      enabled: !!this.autoTriggerInterval,
+      lastActivityTime: this.lastActivityTime,
+      timeSinceLastActivity: timeSinceLastActivity,
+      inactivityThreshold: this.inactivityThreshold,
+      willTriggerIn: Math.max(0, this.inactivityThreshold - timeSinceLastActivity),
     }
   }
 }

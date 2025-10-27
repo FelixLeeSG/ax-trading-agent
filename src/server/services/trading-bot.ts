@@ -1,6 +1,7 @@
 import { EventEmitter } from 'events'
 import { v4 as uuidv4 } from 'uuid'
 import { HttpTransport, ExchangeClient, InfoClient } from '@nktkas/hyperliquid'
+import { HyperliquidUtils } from './hyperliquid-utils'
 
 // Type definitions for our internal use
 interface MarketData {
@@ -82,6 +83,7 @@ export class TradingBot extends EventEmitter {
   private static instance: TradingBot
   private exchange: ExchangeClient
   private info: InfoClient
+  private utils: HyperliquidUtils | null = null
   private strategies: Map<string, Strategy> = new Map()
   private orders: Map<string, Order[]> = new Map()
   private monitorInterval?: NodeJS.Timeout
@@ -118,6 +120,9 @@ export class TradingBot extends EventEmitter {
       this.info = new InfoClient({
         transport,
       })
+
+      // Initialize utils for number formatting
+      this.utils = new HyperliquidUtils(this.info)
 
       console.log('Hyperliquid client initialized successfully', {
         isTestnet,
@@ -467,6 +472,10 @@ export class TradingBot extends EventEmitter {
     // Ensure client is initialized
     this.ensureClientInitialized()
 
+    if (!this.utils) {
+      throw new Error('Utils not initialized')
+    }
+
     // Get current price
     const [mids, meta] = await Promise.all([this.info.allMids(), this.info.meta()])
     const assetInfo = meta.universe.find(u => u.name === strategy.symbol)
@@ -475,11 +484,35 @@ export class TradingBot extends EventEmitter {
     const midsRecord = mids as Record<string, string>
     const currentPrice = parseFloat(midsRecord[assetInfo.name] || '0')
 
-    // Calculate quantity
-    const quantity = (strategy.amountUsdt * strategy.leverage) / currentPrice
+    // Set leverage first (Hyperliquid requires setting leverage before placing orders)
+    if (strategy.leverage && strategy.leverage !== 1) {
+      console.log(`Setting leverage to ${strategy.leverage}x for ${strategy.symbol}`)
+      await this.exchange.updateLeverage({
+        asset: assetIndex,
+        isCross: true,
+        leverage: strategy.leverage,
+      })
+    }
+
+    // Calculate quantity based on margin (not notional value)
+    // In Hyperliquid, the quantity is calculated as: margin / price
+    // The leverage is applied by the exchange itself
+    const rawQuantity = strategy.amountUsdt / currentPrice
+    const quantity = await this.utils.formatQuantity(strategy.symbol, rawQuantity)
 
     // For market orders, use current price with slippage
-    const orderPrice = strategy.entryType === 'limit' ? strategy.entryPrice! : currentPrice * 1.01
+    const rawOrderPrice = strategy.entryType === 'limit' ? strategy.entryPrice! : currentPrice * 1.01
+    const orderPrice = await this.utils.formatPrice(strategy.symbol, rawOrderPrice)
+
+    // Validate order
+    const validation = await this.utils.validateOrder({
+      symbol: strategy.symbol,
+      price: orderPrice,
+      quantity,
+    })
+    if (!validation.valid) {
+      throw new Error(validation.error || 'Invalid order parameters')
+    }
 
     // Place entry order
     const orderResult = await this.exchange.order({
@@ -554,18 +587,19 @@ export class TradingBot extends EventEmitter {
 
       // Set take-profit
       if (strategy.takeProfitPrice) {
+        const tpPrice = await this.utils.formatPrice(strategy.symbol, strategy.takeProfitPrice)
         const tpResult = await this.exchange.order({
           orders: [
             {
               a: assetIndex,
               b: false,
-              p: strategy.takeProfitPrice,
+              p: tpPrice,
               s: strategy.quantity,
               r: true,
               t: {
                 trigger: {
                   isMarket: true,
-                  triggerPx: strategy.takeProfitPrice,
+                  triggerPx: tpPrice,
                   tpsl: 'tp',
                 },
               },
@@ -600,18 +634,19 @@ export class TradingBot extends EventEmitter {
 
       // Set stop-loss
       if (strategy.stopLossPrice) {
+        const slPrice = await this.utils.formatPrice(strategy.symbol, strategy.stopLossPrice)
         const slResult = await this.exchange.order({
           orders: [
             {
               a: assetIndex,
               b: false,
-              p: strategy.stopLossPrice,
+              p: slPrice,
               s: strategy.quantity,
               r: true,
               t: {
                 trigger: {
                   isMarket: true,
-                  triggerPx: strategy.stopLossPrice,
+                  triggerPx: slPrice,
                   tpsl: 'sl',
                 },
               },
@@ -656,6 +691,10 @@ export class TradingBot extends EventEmitter {
     // Ensure client is initialized
     this.ensureClientInitialized()
 
+    if (!this.utils) {
+      throw new Error('Utils not initialized')
+    }
+
     const [mids, meta] = await Promise.all([this.info.allMids(), this.info.meta()])
     const assetInfo = meta.universe.find(u => u.name === strategy.symbol)
     if (!assetInfo) throw new Error('Symbol not found')
@@ -663,10 +702,35 @@ export class TradingBot extends EventEmitter {
     const midsRecord = mids as Record<string, string>
     const currentPrice = parseFloat(midsRecord[assetInfo.name] || '0')
 
-    const quantity = (strategy.amountUsdt * strategy.leverage) / currentPrice
+    // Set leverage first (Hyperliquid requires setting leverage before placing orders)
+    if (strategy.leverage && strategy.leverage !== 1) {
+      console.log(`Setting leverage to ${strategy.leverage}x for ${strategy.symbol}`)
+      await this.exchange.updateLeverage({
+        asset: assetIndex,
+        isCross: true,
+        leverage: strategy.leverage,
+      })
+    }
+
+    // Calculate quantity based on margin (not notional value)
+    // In Hyperliquid, the quantity is calculated as: margin / price
+    // The leverage is applied by the exchange itself
+    const rawQuantity = strategy.amountUsdt / currentPrice
+    const quantity = await this.utils.formatQuantity(strategy.symbol, rawQuantity)
 
     // For market orders, use current price with slippage
-    const orderPrice = strategy.entryType === 'limit' ? strategy.entryPrice! : currentPrice * 0.99
+    const rawOrderPrice = strategy.entryType === 'limit' ? strategy.entryPrice! : currentPrice * 0.99
+    const orderPrice = await this.utils.formatPrice(strategy.symbol, rawOrderPrice)
+
+    // Validate order
+    const validation = await this.utils.validateOrder({
+      symbol: strategy.symbol,
+      price: orderPrice,
+      quantity,
+    })
+    if (!validation.valid) {
+      throw new Error(validation.error || 'Invalid order parameters')
+    }
 
     const orderResult = await this.exchange.order({
       orders: [
@@ -737,18 +801,19 @@ export class TradingBot extends EventEmitter {
       entryOrder.filledQuantity = strategy.quantity
 
       if (strategy.takeProfitPrice) {
+        const tpPrice = await this.utils.formatPrice(strategy.symbol, strategy.takeProfitPrice)
         const tpResult = await this.exchange.order({
           orders: [
             {
               a: assetIndex,
               b: true,
-              p: strategy.takeProfitPrice,
+              p: tpPrice,
               s: strategy.quantity,
               r: true,
               t: {
                 trigger: {
                   isMarket: true,
-                  triggerPx: strategy.takeProfitPrice,
+                  triggerPx: tpPrice,
                   tpsl: 'tp',
                 },
               },
@@ -782,18 +847,19 @@ export class TradingBot extends EventEmitter {
       }
 
       if (strategy.stopLossPrice) {
+        const slPrice = await this.utils.formatPrice(strategy.symbol, strategy.stopLossPrice)
         const slResult = await this.exchange.order({
           orders: [
             {
               a: assetIndex,
               b: true,
-              p: strategy.stopLossPrice,
+              p: slPrice,
               s: strategy.quantity,
               r: true,
               t: {
                 trigger: {
                   isMarket: true,
-                  triggerPx: strategy.stopLossPrice,
+                  triggerPx: slPrice,
                   tpsl: 'sl',
                 },
               },

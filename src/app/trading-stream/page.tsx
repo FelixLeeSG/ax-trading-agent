@@ -1,19 +1,21 @@
 'use client'
 
-import { useState, useRef, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { trpc } from '@/trpc/react'
+import {
+  VercelChatContainer,
+  VercelChatHeader,
+  VercelMessageContainer,
+  VercelMessageBubble,
+  VercelChatInput,
+  VercelEmptyState,
+  ChatMessage,
+} from '@/components/chat'
+import { TrendingUp } from 'lucide-react'
 
-interface Message {
-  id: string
-  role: 'user' | 'assistant'
-  content: string
-  timestamp: Date
-  isStreaming?: boolean
-}
-
-// 独立的订阅组件 - 每次新消息都会重新挂载
+// 独立的订阅组件
 function StreamSubscriber({
   input,
   messageId,
@@ -52,7 +54,7 @@ function StreamSubscriber({
 export default function TradingStreamPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const [messages, setMessages] = useState<Message[]>([])
+  const [messages, setMessages] = useState<ChatMessage[]>([])
   const [inputValue, setInputValue] = useState('')
   const [sessionId, setSessionId] = useState<string>('')
   const [isStreaming, setIsStreaming] = useState(false)
@@ -60,15 +62,13 @@ export default function TradingStreamPage() {
     input: { message: string; sessionId: string }
     messageId: string
   } | null>(null)
-  const messagesEndRef = useRef<HTMLDivElement>(null)
 
-  // 初始化 sessionId：从 URL 获取或自动生成
+  // 初始化 sessionId
   useEffect(() => {
     const urlSessionId = searchParams.get('sessionId')
     let activeSessionId = urlSessionId || ''
 
     if (!activeSessionId) {
-      // 生成新的 sessionId 并更新 URL
       activeSessionId = crypto.randomUUID()
       router.push(`/trading-stream?sessionId=${activeSessionId}`)
     }
@@ -109,20 +109,10 @@ export default function TradingStreamPage() {
     setActiveSubscription(null)
   }
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }
-
-  useEffect(() => {
-    scrollToBottom()
-  }, [messages])
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-
+  const handleSubmit = async () => {
     if (!inputValue.trim() || isStreaming) return
 
-    const userMessage: Message = {
+    const userMessage: ChatMessage = {
       id: crypto.randomUUID(),
       role: 'user',
       content: inputValue,
@@ -134,10 +124,9 @@ export default function TradingStreamPage() {
     setInputValue('')
     setIsStreaming(true)
 
-    // 创建一个空的助手消息
     const assistantMessageId = crypto.randomUUID()
 
-    const assistantMessage: Message = {
+    const assistantMessage: ChatMessage = {
       id: assistantMessageId,
       role: 'assistant',
       content: '',
@@ -147,7 +136,6 @@ export default function TradingStreamPage() {
 
     setMessages(prev => [...prev, assistantMessage])
 
-    // 触发 tRPC subscription - 使用独立组件
     setActiveSubscription({
       input: {
         message: currentInput,
@@ -158,8 +146,7 @@ export default function TradingStreamPage() {
   }
 
   return (
-    <div className="flex h-screen flex-col bg-gradient-to-br from-orange-50 to-amber-50">
-      {/* 独立的订阅组件，每次都会重新挂载 */}
+    <>
       {activeSubscription && (
         <StreamSubscriber
           key={activeSubscription.messageId}
@@ -171,117 +158,78 @@ export default function TradingStreamPage() {
         />
       )}
 
-      {/* Header */}
-      <header className="border-b border-orange-200 bg-white px-6 py-4 shadow-sm">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-orange-800">流式交易助手 ⚡💰</h1>
-            <p className="text-sm text-orange-600">
-              实时流式响应 - 由 Mastra AI Trading Agent 驱动
-            </p>
-          </div>
-          <div className="flex gap-2">
-            <Link
-              href="/trading"
-              className="rounded-lg bg-gray-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-gray-600"
-            >
-              ← 普通版本
-            </Link>
-            <Link
-              href="/chat-stream"
-              className="rounded-lg bg-blue-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-600"
-            >
-              💬 聊天助手
-            </Link>
-          </div>
-        </div>
-      </header>
-
-      {/* Info Bar */}
-      <div className="border-b border-orange-200 bg-orange-100 px-6 py-3">
-        <p className="text-sm text-orange-700">
-          💡 提示：此版本使用流式响应，你可以实时看到 AI 的思考过程
-        </p>
-        {sessionId && (
-          <p className="mt-1 text-xs text-orange-600">
-            会话 ID: <code className="rounded bg-white px-2 py-1">{sessionId}</code>
-          </p>
-        )}
-      </div>
-
-      {/* Messages Container */}
-      <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">
-        {messages.length === 0 ? (
-          <div className="flex h-full items-center justify-center">
-            <div className="text-center">
-              <div className="mb-4 text-6xl">📊</div>
-              <h2 className="mb-2 text-xl font-semibold text-orange-700">开始流式交易对话</h2>
-              <p className="max-w-md text-orange-600">
-                向 AI 交易助手发送指令，实时观看流式响应和交易执行过程
-              </p>
-            </div>
-          </div>
-        ) : (
-          messages.map(message => (
-            <div
-              key={message.id}
-              className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
-            >
-              <div
-                className={`max-w-[70%] rounded-lg px-4 py-3 ${
-                  message.role === 'user'
-                    ? 'bg-orange-500 text-white'
-                    : 'border border-orange-200 bg-white text-gray-800'
-                }`}
+      <VercelChatContainer>
+        <VercelChatHeader
+          title="流式交易助手"
+          subtitle="实时流式响应 · 由 Mastra AI Trading Agent 驱动"
+          actions={
+            <>
+              <Link
+                href="/persistent-agent"
+                className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
               >
-                <div className="flex items-start gap-2">
-                  <div className="text-sm">{message.role === 'user' ? '👤' : '🤖'}</div>
-                  <div className="flex-1">
-                    <p className="wrap-break-word whitespace-pre-wrap">
-                      {message.content}
-                      {message.isStreaming && (
-                        <span className="ml-1 inline-block h-4 w-2 animate-pulse bg-orange-400"></span>
-                      )}
-                    </p>
-                    {!message.isStreaming && message.content && (
-                      <p
-                        className={`mt-1 text-xs ${
-                          message.role === 'user' ? 'text-orange-100' : 'text-gray-400'
-                        }`}
-                      >
-                        {new Date(message.timestamp).toLocaleTimeString()}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </div>
+                持久化助手
+              </Link>
+              <Link
+                href="/trading"
+                className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
+              >
+                普通版本
+              </Link>
+              <Link
+                href="/chat-stream"
+                className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
+              >
+                聊天助手
+              </Link>
+            </>
+          }
+          statusBar={
+            <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2">
+              <p className="text-sm text-gray-700">
+                此版本使用流式响应，你可以实时看到 AI 的思考过程
+              </p>
+              {sessionId && (
+                <p className="mt-1 text-xs text-gray-500">
+                  会话 ID: <code className="rounded bg-white px-1.5 py-0.5">{sessionId.substring(0, 8)}...</code>
+                </p>
+              )}
             </div>
-          ))
-        )}
+          }
+        />
 
-        <div ref={messagesEndRef} />
-      </div>
+        <VercelMessageContainer
+          isEmpty={messages.length === 0}
+          messageCount={messages.length}
+          emptyState={
+            <VercelEmptyState
+              icon={<TrendingUp className="mx-auto h-12 w-12 text-gray-400" />}
+              title="开始流式交易对话"
+              description="向 AI 交易助手发送指令，实时观看流式响应和交易执行过程"
+            />
+          }
+        >
+          {messages.map(message => (
+            <VercelMessageBubble
+              key={message.id}
+              role={message.role}
+              content={message.content}
+              timestamp={message.timestamp}
+              isStreaming={message.isStreaming}
+            />
+          ))}
+        </VercelMessageContainer>
 
-      {/* Input Form */}
-      <div className="border-t border-orange-200 bg-white px-6 py-4 shadow-lg">
-        <form onSubmit={handleSubmit} className="flex gap-2">
-          <input
-            type="text"
-            value={inputValue}
-            onChange={e => setInputValue(e.target.value)}
-            placeholder="输入交易命令或查询..."
-            disabled={isStreaming}
-            className="flex-1 rounded-lg border border-orange-300 px-4 py-3 focus:border-transparent focus:ring-2 focus:ring-orange-500 focus:outline-none disabled:cursor-not-allowed disabled:bg-gray-100"
-          />
-          <button
-            type="submit"
-            disabled={!inputValue.trim() || isStreaming}
-            className="rounded-lg bg-orange-500 px-6 py-3 font-medium text-white transition-colors hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-gray-300"
-          >
-            {isStreaming ? '处理中...' : '发送'}
-          </button>
-        </form>
-      </div>
-    </div>
+        <VercelChatInput
+          value={inputValue}
+          onChange={setInputValue}
+          onSubmit={handleSubmit}
+          placeholder="输入交易命令或查询..."
+          disabled={isStreaming}
+          isLoading={isStreaming}
+          hint="可以询问市场行情、查询持仓、或执行交易指令"
+        />
+      </VercelChatContainer>
+    </>
   )
 }

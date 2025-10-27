@@ -44,6 +44,11 @@ export function TRPCProvider({ children }: { children: React.ReactNode }) {
           condition: op => op.type === 'subscription',
           true: httpSubscriptionLink({
             url: `${getBaseUrl()}/api/t`,
+            // 配置 EventSource 重连选项
+            eventSourceOptions: () => ({
+              // 失败后自动重连
+              withCredentials: false,
+            }),
           }),
           false: httpBatchLink({
             url: `${getBaseUrl()}/api/t`,

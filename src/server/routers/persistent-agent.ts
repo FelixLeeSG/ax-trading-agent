@@ -74,27 +74,45 @@ export const persistentAgentRouter = router({
    */
   subscribe: publicProcedure.subscription(() => {
     return observable<{
-      type: 'message' | 'chunk' | 'tool-call' | 'complete' | 'error' | 'message-enqueued'
+      type: 'message' | 'chunk' | 'tool-call' | 'complete' | 'error' | 'message-enqueued' | 'heartbeat'
       data: unknown
       timestamp: Date
     }>(emit => {
       console.log('📡 Client subscribed to persistent agent')
+
+      // 心跳机制：每15秒发送一次心跳以保持连接活跃
+      const heartbeatInterval = setInterval(() => {
+        emit.next({
+          type: 'heartbeat',
+          data: { status: 'alive' },
+          timestamp: new Date().toISOString() as any,
+        })
+      }, 15000) // 15秒
 
       // 消息入队事件
       const onMessageEnqueued = (message: unknown) => {
         emit.next({
           type: 'message-enqueued',
           data: message,
-          timestamp: new Date(),
+          timestamp: new Date().toISOString() as any,
         })
       }
 
       // 新消息事件
       const onMessage = (message: AgentMessage) => {
+        // 序列化消息中的 Date 对象
+        const serializedMessage = {
+          ...message,
+          timestamp: message.timestamp.toISOString(),
+          toolCalls: message.toolCalls?.map(tc => ({
+            ...tc,
+            timestamp: tc.timestamp.toISOString(),
+          })),
+        }
         emit.next({
           type: 'message',
-          data: message,
-          timestamp: new Date(),
+          data: serializedMessage,
+          timestamp: new Date().toISOString() as any,
         })
       }
 
@@ -102,26 +120,50 @@ export const persistentAgentRouter = router({
       const onChunk = (data: { messageId: string; chunk: string; timestamp: Date }) => {
         emit.next({
           type: 'chunk',
-          data,
-          timestamp: new Date(),
+          data: {
+            messageId: data.messageId,
+            chunk: data.chunk,
+            timestamp: data.timestamp.toISOString(),
+          },
+          timestamp: new Date().toISOString() as any,
         })
       }
 
       // 工具调用事件
-      const onToolCall = (toolCall: ToolCall) => {
+      const onToolCall = (data: { messageId: string; toolCall: ToolCall }) => {
+        // 序列化 Date 对象
+        const serializedToolCall = {
+          ...data.toolCall,
+          timestamp: data.toolCall.timestamp.toISOString(),
+        }
         emit.next({
           type: 'tool-call',
-          data: toolCall,
-          timestamp: new Date(),
+          data: {
+            messageId: data.messageId,
+            toolCall: serializedToolCall,
+          },
+          timestamp: new Date().toISOString() as any,
         })
       }
 
       // 处理完成事件
       const onComplete = (data: { messageId: string; response: AgentMessage }) => {
+        // 序列化响应消息中的 Date 对象
+        const serializedResponse = {
+          ...data.response,
+          timestamp: data.response.timestamp.toISOString(),
+          toolCalls: data.response.toolCalls?.map(tc => ({
+            ...tc,
+            timestamp: tc.timestamp.toISOString(),
+          })),
+        }
         emit.next({
           type: 'complete',
-          data,
-          timestamp: new Date(),
+          data: {
+            messageId: data.messageId,
+            response: serializedResponse,
+          },
+          timestamp: new Date().toISOString() as any,
         })
       }
 
@@ -130,7 +172,7 @@ export const persistentAgentRouter = router({
         emit.next({
           type: 'error',
           data: error,
-          timestamp: new Date(),
+          timestamp: new Date().toISOString() as any,
         })
       }
 
@@ -145,6 +187,7 @@ export const persistentAgentRouter = router({
       // 清理函数
       return () => {
         console.log('🔌 Client unsubscribed from persistent agent')
+        clearInterval(heartbeatInterval)
         persistentAgent.off('message-enqueued', onMessageEnqueued)
         persistentAgent.off('message', onMessage)
         persistentAgent.off('chunk', onChunk)
