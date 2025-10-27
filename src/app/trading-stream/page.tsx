@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { trpc } from '@/trpc/react'
@@ -51,7 +51,7 @@ function StreamSubscriber({
   return null
 }
 
-export default function TradingStreamPage() {
+function TradingStreamPageContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -231,5 +231,19 @@ export default function TradingStreamPage() {
         />
       </VercelChatContainer>
     </>
+  )
+}
+
+export default function TradingStreamPage() {
+  return (
+    <Suspense fallback={
+      <div className="flex h-screen items-center justify-center bg-gray-50">
+        <div className="text-center">
+          <p className="text-gray-500">加载中...</p>
+        </div>
+      </div>
+    }>
+      <TradingStreamPageContent />
+    </Suspense>
   )
 }

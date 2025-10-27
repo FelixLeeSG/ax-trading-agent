@@ -3,7 +3,7 @@ import { mastra } from '../mastra'
 import type { Agent } from '@mastra/core/agent'
 import { v4 as uuidv4 } from 'uuid'
 import type { TradingAgentWorkingMemory } from '../mastra/schemas/working-memory.schema'
-import { getWorkingMemory, updateWorkingMemory } from '../mastra/utils/working-memory-init'
+import { getWorkingMemory, updateWorkingMemory } from '../mastra/utils/working-memory-simple'
 
 /**
  * 消息类型定义
@@ -68,13 +68,13 @@ export class PersistentAgentService extends EventEmitter {
   private isHistoryLoaded = false // 🔥 新增：跟踪历史是否加载完成
   private historyLoadPromise: Promise<void> | null = null // 🔥 新增：加载Promise
 
-  // 自动调起相关
+  // 自动调起相关（已禁用以降低费用）
   private lastActivityTime: Date = new Date()
   private autoTriggerInterval?: NodeJS.Timeout
-  private readonly autoTriggerCheckInterval = 30000 // 每 30 秒检查一次
-  private readonly inactivityThreshold = 120000 // 2 分钟无活动则自动调起
+  private readonly autoTriggerCheckInterval = 300000 // 每 5 分钟检查一次
+  private readonly inactivityThreshold = 1800000 // 30 分钟无活动则自动调起（大幅延长）
 
-  private constructor(maxHistorySize = 50) {
+  private constructor(maxHistorySize = 20) {
     super()
     this.maxHistorySize = maxHistorySize
     this.initializeAgent()
@@ -82,7 +82,7 @@ export class PersistentAgentService extends EventEmitter {
     this.startAutoTriggerMonitor()
   }
 
-  public static getInstance(maxHistorySize = 50): PersistentAgentService {
+  public static getInstance(maxHistorySize = 20): PersistentAgentService {
     if (!PersistentAgentService.instance) {
       PersistentAgentService.instance = new PersistentAgentService(maxHistorySize)
     }
@@ -371,7 +371,7 @@ export class PersistentAgentService extends EventEmitter {
           thread: this.sessionId,
           resource: 'shared-agent',
         },
-        maxSteps: 10,
+        maxSteps: 5, // 减少最大步数以降低费用
         onStepFinish: (step: any) => {
           stepCount++
           // 🔥 新增：发送步骤进度事件
@@ -507,11 +507,51 @@ export class PersistentAgentService extends EventEmitter {
       // 增加消息计数
       this.messagesSinceLastSummary += 2 // user + assistant
 
-      // 在处理完消息后触发对话总结
-      await this.summarizeConversation(queuedMessage.source === 'user' ? 'user_question' : 'signal')
+      // 🔥 禁用自动对话摘要以降低费用
+      // await this.summarizeConversation(queuedMessage.source === 'user' ? 'user_question' : 'signal')
     } catch (error) {
       console.error(`❌ Agent error:`, error)
-      throw error
+
+      // 🔥 改进：将错误信息发送给前端
+      let errorMessage = '处理消息时发生错误'
+
+      if (error instanceof Error) {
+        // 检查是否是 API 额度错误
+        if (error.message.includes('Key limit exceeded') || error.message.includes('quota')) {
+          errorMessage = '⚠️ API 额度已用尽，请检查 OpenRouter API key 配置或充值额度'
+        } else if (error.message.includes('API')) {
+          errorMessage = `API 调用失败: ${error.message}`
+        } else {
+          errorMessage = error.message
+        }
+      }
+
+      // 发送错误消息给前端
+      const errorMessageObj: AgentMessage = {
+        id: assistantMessageId,
+        role: 'assistant',
+        content: `❌ **错误**: ${errorMessage}\n\n请检查服务配置或联系管理员。`,
+        timestamp: new Date(),
+        metadata: {
+          error: true,
+          errorType: error instanceof Error ? error.constructor.name : 'UnknownError',
+          errorMessage,
+        },
+      }
+
+      this.addToHistory(errorMessageObj)
+      this.emit('message', errorMessageObj)
+      this.emit('error', {
+        messageId: assistantMessageId,
+        error: errorMessage,
+      })
+      this.emit('complete', {
+        messageId: assistantMessageId,
+        response: errorMessageObj,
+      })
+
+      // 不再抛出错误，避免中断队列处理
+      console.log('❌ Error handled and sent to frontend')
     }
   }
 
@@ -589,8 +629,8 @@ export class PersistentAgentService extends EventEmitter {
 
       // 获取当前 Working Memory
       const currentMemory = (await getWorkingMemory(
-        'shared-agent',
-        this.sessionId
+        this.sessionId,
+        'shared-agent'
       )) as TradingAgentWorkingMemory
       const previousSummaries = currentMemory.conversationSummaries || []
 
@@ -598,37 +638,21 @@ export class PersistentAgentService extends EventEmitter {
       const lastSummary = previousSummaries[previousSummaries.length - 1]
 
       // 构建总结提示词
-      const summaryPrompt = `
-你是一个专业的对话总结助手。请分析以下对话内容，生成一份结构化的总结。
-
-## 之前的累积上下文
-${lastSummary ? lastSummary.cumulativeContext : '（首次总结）'}
-
-## 本轮对话内容
-${recentMessages.map(msg => `[${msg.role}]: ${msg.content}`).join('\n')}
-
-## 本轮工具调用
-${recentMessages
-  .filter(msg => msg.toolCalls && msg.toolCalls.length > 0)
-  .map(msg => msg.toolCalls?.map(tc => `- ${tc.metadata?.summary || tc.toolId}`).join('\n'))
-  .join('\n')}
-
-请以JSON格式返回总结，包含以下字段：
+      const summaryPrompt = `总结对话，返回JSON：
 {
-  "currentRoundSummary": "本轮对话的简要摘要（2-3句话）",
-  "cumulativeContext": "结合之前的上下文和本轮内容的累积摘要（保持简洁，3-5句话）",
-  "keyDecisions": ["本轮的关键决策1", "关键决策2"],
-  "keyActions": ["本轮的关键行动1", "关键行动2"],
-  "importantInfo": ["需要长期记住的重要信息1", "重要信息2"]
+  "currentRoundSummary": "本轮摘要（1-2句）",
+  "cumulativeContext": "累积上下文（2-3句）",
+  "keyDecisions": ["决策1","决策2"],
+  "keyActions": ["行动1","行动2"],
+  "importantInfo": ["重要信息1","重要信息2"]
 }
 
-注意：
-1. currentRoundSummary 应该总结本轮对话的主要内容和目的
-2. cumulativeContext 应该整合之前的上下文和本轮内容，保持连贯性
-3. keyDecisions 记录用户或Agent做出的重要决策
-4. keyActions 记录实际执行的操作（如开仓、平仓等）
-5. importantInfo 记录需要在未来对话中记住的关键信息（如用户偏好、市场观点等）
-`
+上次：${lastSummary?.cumulativeContext || '首次'}
+
+本轮：
+${recentMessages.map(msg => `[${msg.role}]:${msg.content.substring(0, 100)}`).join('\n')}
+
+工具：${recentMessages.filter(m => m.toolCalls?.length).flatMap(m => m.toolCalls?.map(tc => tc.metadata?.summary || tc.toolId)).join(',')}`
 
       // 使用 Agent 生成总结（不使用 stream，直接获取结果）
       const summaryResponse = await this.agent.generate(summaryPrompt.trim(), {
@@ -685,8 +709,8 @@ ${recentMessages
 
       // 更新 Working Memory
       const updatedSummaries = [...previousSummaries, newSummary]
-      // 保持最多 30 条总结
-      const trimmedSummaries = updatedSummaries.slice(-30)
+      // 保持最多 10 条总结
+      const trimmedSummaries = updatedSummaries.slice(-10)
 
       await updateWorkingMemory(this.sessionId, 'shared-agent', {
         ...currentMemory,

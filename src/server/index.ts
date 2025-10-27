@@ -3,11 +3,13 @@ import { initializeDatabase } from './db'
 import { tradingBotIntegration } from './services/trading-bot-integration'
 import { getScheduler } from './services/market-signal/scheduler.service'
 import { marketSignalAgentIntegration } from './services/market-signal/agent-integration'
+import { initWorkingMemoryTable } from './mastra/utils/working-memory-simple'
 
 export async function server() {
   // Initialize database
   try {
     await initializeDatabase()
+    await initWorkingMemoryTable()
   } catch (error) {
     console.error('Failed to initialize database:', error)
   }

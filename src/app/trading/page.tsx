@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { trpc } from '@/trpc/react'
 import Link from 'next/link'
@@ -12,7 +12,7 @@ interface Message {
   timestamp: Date
 }
 
-export default function TradingPage() {
+function TradingPageContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const [messages, setMessages] = useState<Message[]>([])
@@ -206,5 +206,20 @@ export default function TradingPage() {
         </form>
       </div>
     </div>
+  )
+}
+
+export default function TradingPage() {
+  return (
+    <Suspense fallback={
+      <div className="flex h-screen items-center justify-center bg-gray-50">
+        <div className="text-center">
+          <div className="mb-4 text-6xl">📊</div>
+          <p className="text-gray-500">加载中...</p>
+        </div>
+      </div>
+    }>
+      <TradingPageContent />
+    </Suspense>
   )
 }

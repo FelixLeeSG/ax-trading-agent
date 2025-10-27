@@ -1,7 +1,7 @@
 import { createTool } from '@mastra/core'
 import { z } from 'zod'
 import { mastra } from '../index'
-import { getWorkingMemory, updateWorkingMemory } from '../utils/working-memory-init'
+import { getWorkingMemory, updateWorkingMemory } from '../utils/working-memory-simple'
 
 /**
  * 获取当前交易参数配置
@@ -20,13 +20,14 @@ export const getTradingParametersTool = createTool({
     data: z.any().optional(),
     error: z.string().optional(),
   }),
-  execute: async ({ context, ...params }) => {
+  execute: async ({ context, ...inputParams }) => {
     try {
+      const { category } = inputParams as { category?: string }
       // 从context获取threadId，如果没有则使用默认值
       const threadId = (context as any)?.thread || 'shared-agent-thread'
 
       // 获取 Working Memory
-      const memory = await getWorkingMemory('shared-agent', threadId)
+      const memory = await getWorkingMemory(threadId, 'shared-agent')
       const tradingParams = memory?.tradingParameters
 
       if (!tradingParams) {
@@ -36,12 +37,12 @@ export const getTradingParametersTool = createTool({
         }
       }
 
-      const category = params.category || 'all'
+      const categoryValue = category || 'all'
 
       // 根据类别筛选参数
       let filteredParams: any = {}
 
-      switch (category) {
+      switch (categoryValue) {
         case 'signal':
           filteredParams = {
             minSignalConfidence: tradingParams.minSignalConfidence,
@@ -142,13 +143,14 @@ export const updateTradingParametersTool = createTool({
     message: z.string().optional(),
     error: z.string().optional(),
   }),
-  execute: async ({ context, ...params }) => {
+  execute: async ({ context, ...inputParams }) => {
     try {
+      const params = inputParams as Record<string, any>
       // 从context获取threadId，如果没有则使用默认值
       const threadId = (context as any)?.thread || 'shared-agent-thread'
 
       // 获取当前 Working Memory
-      const currentMemory = (await getWorkingMemory('shared-agent', threadId)) || {}
+      const currentMemory = (await getWorkingMemory(threadId, 'shared-agent')) || {}
       const currentParams = currentMemory.tradingParameters || {}
 
       // 合并更新的参数（只更新提供的字段）

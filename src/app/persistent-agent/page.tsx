@@ -20,6 +20,7 @@ import { useAgentMessages } from '@/hooks/useAgentMessages'
 import { useAgentConnection } from '@/hooks/useAgentConnection'
 import { useMarketData } from '@/hooks/useMarketData'
 import { MarketDataPanel } from '@/components/MarketDataPanel'
+import { TradeHistoryPanel } from '@/components/TradeHistoryPanel'
 
 interface QueueStatus {
   queueLength: number
@@ -32,6 +33,7 @@ export default function PersistentAgentPage() {
   const [inputValue, setInputValue] = useState('')
   const [queueStatus, setQueueStatus] = useState<QueueStatus | null>(null)
   const [isInitialized, setIsInitialized] = useState(false)
+  const [rightPanelTab, setRightPanelTab] = useState<'market' | 'trades'>('market')
 
   // 自定义 hooks
   const { connectionStatus, handleConnectionChange } = useAgentConnection()
@@ -224,14 +226,45 @@ export default function PersistentAgentPage() {
     </VercelChatContainer>
       </div>
 
-      {/* 右侧市场数据面板 */}
-      <div className="w-96 border-l border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950">
-        <div className="h-full overflow-y-auto px-6 py-8">
-          <MarketDataPanel
-            marketPrices={marketPrices}
-            portfolio={portfolio || undefined}
-            isLoading={marketDataLoading}
-          />
+      {/* 右侧面板 */}
+      <div className="w-96 border-l border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950 flex flex-col">
+        {/* 标签切换器 */}
+        <div className="flex border-b border-gray-200 dark:border-gray-800">
+          <button
+            onClick={() => setRightPanelTab('market')}
+            className={`flex-1 px-4 py-3 text-sm font-medium transition-colors ${
+              rightPanelTab === 'market'
+                ? 'border-b-2 border-blue-500 text-blue-600 dark:text-blue-400'
+                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+            }`}
+          >
+            市场数据
+          </button>
+          <button
+            onClick={() => setRightPanelTab('trades')}
+            className={`flex-1 px-4 py-3 text-sm font-medium transition-colors ${
+              rightPanelTab === 'trades'
+                ? 'border-b-2 border-blue-500 text-blue-600 dark:text-blue-400'
+                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+            }`}
+          >
+            交易记录
+          </button>
+        </div>
+
+        {/* 面板内容 */}
+        <div className="flex-1 overflow-hidden">
+          {rightPanelTab === 'market' ? (
+            <div className="h-full overflow-y-auto px-6 py-8">
+              <MarketDataPanel
+                marketPrices={marketPrices}
+                portfolio={portfolio || undefined}
+                isLoading={marketDataLoading}
+              />
+            </div>
+          ) : (
+            <TradeHistoryPanel />
+          )}
         </div>
       </div>
     </div>

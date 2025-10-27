@@ -44,6 +44,7 @@ export const getMarketSignalsTool = createTool({
 
       // 格式化输出
       const formattedSignals = signals.map(s => ({
+        id: s.id, // 添加 ID，用于标记信号已处理
         symbol: s.symbol,
         action: s.action, // buy/sell/watch
         type: s.type,
@@ -218,14 +219,18 @@ export const markSignalProcessedTool = createTool({
   description: '标记某个信号为已处理，避免重复分析相同信号',
   inputSchema: z.object({
     signalId: z.string().describe('信号ID'),
+    action: z
+      .enum(['traded', 'ignored'])
+      .optional()
+      .describe('处理动作：traded（已交易）或 ignored（已忽略）'),
   }),
   execute: async ({ context }) => {
     try {
-      const { signalId } = context
+      const { signalId, action } = context
       await SignalRepository.markAsProcessed(signalId)
       return {
         success: true,
-        message: `信号 ${signalId} 已标记为已处理`,
+        message: `信号 ${signalId} 已标记为已处理${action ? ` (${action})` : ''}`,
       }
     } catch (error) {
       return {

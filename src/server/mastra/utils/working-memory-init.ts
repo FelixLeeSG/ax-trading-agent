@@ -28,8 +28,8 @@ export async function initializeWorkingMemory(
     // 注意：Mastra 会在首次使用时自动创建，但我们可以预先设置默认值
 
     // 尝试创建或更新 thread，带有初始的 Working Memory
-    const thread = await storage.createThread({
-      threadId: threadId || `thread-${resourceId}-${Date.now()}`,
+    const thread = await (storage as any).saveThread({
+      id: threadId || `thread-${resourceId}-${Date.now()}`,
       resourceId,
       metadata: {
         workingMemory: JSON.stringify(defaultTradingAgentWorkingMemory),
@@ -53,20 +53,22 @@ export async function initializeWorkingMemory(
 /**
  * 获取用户的 Working Memory
  *
- * @param resourceId - 用户 ID
  * @param threadId - 会话 ID
+ * @param resourceId - 用户 ID
  */
 export async function getWorkingMemory(
-  resourceId: string,
-  threadId: string
+  threadId: string,
+  resourceId: string
 ): Promise<any> {
   try {
+    console.log('📥 getWorkingMemory called with:', { threadId, resourceId })
     const storage = mastra.getStorage()
     if (!storage) {
       throw new Error('Storage not available')
     }
 
-    const thread = await storage.getThread(threadId)
+    // getThreadById 接收 threadId 字符串作为参数
+    const thread = await (storage as any).getThreadById(threadId)
     if (!thread || !thread.metadata?.workingMemory) {
       // 如果没有找到，返回默认值
       return defaultTradingAgentWorkingMemory
@@ -104,7 +106,7 @@ export async function updateWorkingMemory(
     }
 
     // 获取当前 Working Memory
-    const current = await getWorkingMemory(resourceId, threadId)
+    const current = await getWorkingMemory(threadId, resourceId)
 
     // 合并更新
     const updated = {
@@ -117,10 +119,28 @@ export async function updateWorkingMemory(
       },
     }
 
-    // 更新 Thread
-    await storage.updateThread({
+    // 尝试获取现有线程，如果不存在则创建
+    let thread
+    try {
+      thread = await (storage as any).getThreadById(threadId)
+    } catch (err) {
+      // 线程不存在，创建新线程
+      thread = await (storage as any).saveThread({
+        id: threadId,
+        resourceId,
+        metadata: {
+          workingMemory: JSON.stringify(updated),
+        },
+      })
+      console.log(`✅ Working Memory created for thread: ${threadId}`)
+      return
+    }
+
+    // 线程存在，更新它
+    await (storage as any).updateThread({
       id: threadId,
       metadata: {
+        ...thread.metadata,
         workingMemory: JSON.stringify(updated),
       },
     })
@@ -144,7 +164,7 @@ export async function resetWorkingMemory(threadId: string): Promise<void> {
       throw new Error('Storage not available')
     }
 
-    await storage.updateThread({
+    await (storage as any).updateThread({
       id: threadId,
       metadata: {
         workingMemory: JSON.stringify(defaultTradingAgentWorkingMemory),

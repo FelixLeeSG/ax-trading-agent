@@ -71,7 +71,7 @@ export function WorkflowVisualization({ toolCalls, isStreaming }: WorkflowVisual
   }
 
   return (
-    <div className="my-4 rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-800 dark:bg-blue-950">
+    <div className="my-4 hidden rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-800 dark:bg-blue-950">
       <div className="mb-3 flex items-center gap-2">
         <div className="rounded bg-blue-600 px-2 py-1 text-xs font-semibold text-white">
           工作流执行
@@ -227,16 +227,9 @@ export function WorkflowVisualization({ toolCalls, isStreaming }: WorkflowVisual
       {steps.length > 0 && !isStreaming && (
         <div className="mt-3 border-t border-blue-200 pt-3 text-xs text-gray-600 dark:border-blue-800 dark:text-gray-400">
           <div className="flex flex-wrap gap-3">
-            <span>
-              ✅ 成功: {steps.filter(s => s.status === 'success').length}
-            </span>
-            <span>
-              ❌ 失败: {steps.filter(s => s.status === 'error').length}
-            </span>
-            <span>
-              ⏱️ 总耗时:{' '}
-              {steps.reduce((sum, s) => sum + (s.duration || 0), 0)}ms
-            </span>
+            <span>✅ 成功: {steps.filter(s => s.status === 'success').length}</span>
+            <span>❌ 失败: {steps.filter(s => s.status === 'error').length}</span>
+            <span>⏱️ 总耗时: {steps.reduce((sum, s) => sum + (s.duration || 0), 0)}ms</span>
           </div>
         </div>
       )}
