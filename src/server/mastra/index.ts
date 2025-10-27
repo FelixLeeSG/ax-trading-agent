@@ -1,6 +1,7 @@
 import { Mastra } from '@mastra/core'
 import { LibSQLStore } from '@mastra/libsql'
 import { chatAgent, tradingAgent } from './agents'
+import { CloudExporter, DefaultExporter, SensitiveDataFilter } from '@mastra/core/ai-tracing'
 
 export class MastraService {
   private static instance: Mastra
@@ -17,7 +18,12 @@ export class MastraService {
 
     MastraService.instance = new Mastra({
       agents: { chatAgent, tradingAgent },
-      storage, // 为所有 agents 配置存储
+      storage,
+      observability: {
+        default: {
+          enabled: false,
+        },
+      },
     })
   }
 
