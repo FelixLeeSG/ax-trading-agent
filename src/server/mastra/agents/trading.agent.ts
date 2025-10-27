@@ -291,6 +291,28 @@ const getMarketDataTool = createTool({
   },
 })
 
+const getRealPositionsTool = createTool({
+  id: 'get_real_positions',
+  description:
+    'Get REAL-TIME positions directly from Hyperliquid exchange. This shows ACTUAL positions on the exchange, including those opened outside this system. Use this to verify if you truly have positions before opening new ones.',
+  inputSchema: z.object({}),
+  execute: async () => {
+    try {
+      const realPositions = await tradingBot.getRealPositions()
+      return {
+        success: true,
+        data: realPositions,
+        message: `Found ${realPositions.totalPositions} real position(s) on Hyperliquid`,
+      }
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      }
+    }
+  },
+})
+
 // 配置持久化存储，使用与 Mastra 实例相同的数据库
 const dbUrl = process.env.TURSO_CONNECTION_URL || 'file:local.db'
 const dbToken = process.env.TURSO_AUTH_TOKEN
@@ -352,14 +374,14 @@ When you receive a market signal (via system push), you MUST:
 1. ANALYZE IMMEDIATELY:
    - Call analyze_technicals(symbol) to get full technical analysis
    - Call get_current_prices to verify current market state
-   - Call get_portfolio_summary to check existing positions
-   - Call list_strategies to avoid over-concentration
+   - Call get_real_positions to check ACTUAL positions on Hyperliquid exchange
+   - Call list_strategies to see tracked strategies (note: this may not include all positions)
 
 2. RISK ASSESSMENT:
    - Check if signal confidence >= 70% (from analyze_technicals)
    - Verify signal strength is 'high' or 'medium'
-   - Ensure no existing position in same symbol (avoid over-concentration)
-   - Confirm portfolio total exposure < $1000 USDT (risk limit)
+   - Use get_real_positions to ensure no existing position in same symbol (avoid over-concentration)
+   - Confirm portfolio total exposure < $1000 USDT (use totalMarginUsed from get_real_positions)
 
 3. MAKE DECISION:
 
@@ -401,8 +423,8 @@ Entry Conditions (ALL must be met):
 - Technical confidence >= 70%
 - Signal strength: 'high' or 'medium'
 - RSI not in extreme zones (not < 20 or > 80)
-- No existing position in same symbol
-- Portfolio total < $1000 USDT
+- No existing position in same symbol (check with get_real_positions)
+- Portfolio total margin used < $1000 USDT (check with get_real_positions)
 
 Exit Conditions (Close existing positions when):
 - Take profit hit ✅
@@ -449,14 +471,14 @@ Receive Signal: "BTC price_breakout, action=buy, strength=high, score=75"
 
 1. Analyze:
    analyze_technicals('BTC') → {trend: 'bullish', confidence: 78%, support: $65000, resistance: $68000}
-   get_portfolio_summary() → {totalExposure: $200}
-   list_strategies({symbol: 'BTC'}) → {count: 0}
+   get_real_positions() → {totalPositions: 0, totalMarginUsed: $0}
+   (Note: list_strategies may show 0 even if positions exist, always use get_real_positions for truth)
 
 2. Evaluate:
    ✅ Confidence 78% >= 70%
    ✅ Strength is 'high'
-   ✅ No existing BTC position
-   ✅ Portfolio exposure $200 < $1000
+   ✅ No existing BTC position (from get_real_positions)
+   ✅ Portfolio margin used $0 < $1000 (from get_real_positions)
    ✅ RSI 55 (not extreme)
 
 3. Decision: TRADE
@@ -476,6 +498,7 @@ Receive Signal: "BTC price_breakout, action=buy, strength=high, score=75"
 REMEMBER:
 - You are AUTONOMOUS - decide and act immediately
 - NEVER ask users for permission
+- ALWAYS use get_real_positions to check for existing positions (list_strategies may be outdated)
 - ALWAYS use technical analysis before trading
 - ALWAYS set SL/TP
 - ALWAYS mark signals as processed
@@ -490,6 +513,7 @@ REMEMBER:
     listStrategiesTool,
     getPortfolioSummaryTool,
     getMarketDataTool,
+    getRealPositionsTool,
     // Market signal tools
     ...marketSignalTools,
     // Technical analysis tools

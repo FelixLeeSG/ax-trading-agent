@@ -465,6 +465,45 @@ export class TradingBot extends EventEmitter {
     }
   }
 
+  // ===== Real Position Query from Hyperliquid =====
+  async getRealPositions() {
+    try {
+      // Check if info client is properly initialized
+      this.ensureClientInitialized()
+
+      // Query actual positions from Hyperliquid
+      const clearinghouse = await this.info.clearinghouseState({ user: this.walletAddress })
+
+      // Filter out positions with zero size
+      const activePositions = clearinghouse.assetPositions
+        .filter(p => parseFloat(p.position.szi) !== 0)
+        .map(p => ({
+          symbol: p.position.coin,
+          size: parseFloat(p.position.szi),
+          side: parseFloat(p.position.szi) > 0 ? ('long' as const) : ('short' as const),
+          entryPrice: parseFloat(p.position.entryPx),
+          leverage: typeof p.position.leverage.value === 'number'
+            ? p.position.leverage.value
+            : parseFloat(String(p.position.leverage.value)),
+          unrealizedPnl: parseFloat(p.position.unrealizedPnl),
+          marginUsed: parseFloat(p.position.marginUsed),
+          liquidationPrice: p.position.liquidationPx ? parseFloat(p.position.liquidationPx) : null,
+        }))
+
+      return {
+        positions: activePositions,
+        totalPositions: activePositions.length,
+        totalUnrealizedPnl: activePositions.reduce((sum, p) => sum + p.unrealizedPnl, 0),
+        totalMarginUsed: activePositions.reduce((sum, p) => sum + p.marginUsed, 0),
+      }
+    } catch (error) {
+      console.error('Get real positions error:', error)
+      throw new Error(
+        `Failed to fetch real positions: ${error instanceof Error ? error.message : 'Unknown error'}`
+      )
+    }
+  }
+
   // ===== Private Methods: Execute Open Long =====
   private async executeOpenLong(strategyId: string) {
     const strategy = this.strategies.get(strategyId)!
