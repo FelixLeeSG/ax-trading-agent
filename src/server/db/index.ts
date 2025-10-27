@@ -1,12 +1,35 @@
-import { createClient } from '@libsql/client'
+import { createClient, type Client } from '@libsql/client'
 import { initializeMastraStorage } from '../mastra/storage'
 
 const url = process.env.TURSO_CONNECTION_URL || 'file:local.db'
 const authToken = process.env.TURSO_AUTH_TOKEN
 
-export const db = createClient({
-  url,
-  ...(authToken && { authToken }),
+let _db: Client | null = null
+
+/**
+ * Lazy database client getter
+ * Only creates the connection when first accessed (runtime), not at module load (build time)
+ */
+export const getDb = (): Client => {
+  if (!_db) {
+    _db = createClient({
+      url,
+      ...(authToken && { authToken }),
+    })
+  }
+  return _db
+}
+
+// Export db as a getter for backward compatibility
+export const db = new Proxy({} as Client, {
+  get: (_target, prop) => {
+    const client = getDb()
+    const value = client[prop as keyof Client]
+    if (typeof value === 'function') {
+      return value.bind(client)
+    }
+    return value
+  },
 })
 
 // Initialize database schema

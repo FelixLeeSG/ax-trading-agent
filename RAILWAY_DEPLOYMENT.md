@@ -18,20 +18,36 @@
 4. 选择你的 `ax-trading-agent` 仓库
 5. Railway 会自动检测到这是一个 Next.js 项目并开始构建
 
-### 2. 配置 Volume（SQLite 持久化存储）
+### 2. 配置数据库持久化
 
-Railway 会在服务重启时清除文件系统，因此需要使用 Volume 来持久化 SQLite 数据库。
+**📖 完整指南**: 查看 [DATABASE_PERSISTENCE_GUIDE.md](./DATABASE_PERSISTENCE_GUIDE.md) 了解详细配置。
+
+项目支持两种数据库模式：
+
+#### 选项 A: Railway Volume + 本地 SQLite（推荐小规模）
 
 1. 在项目页面，点击你的服务
-2. 进入 **Variables** 标签
-3. 添加以下变量：
-   ```
-   RAILWAY_VOLUME_MOUNT_PATH=/data
-   ```
-4. 进入 **Volumes** 标签
-5. 点击 **New Volume**
-6. 设置挂载路径为 `/data`
-7. 点击 **Create**
+2. 进入 **Volumes** 标签
+3. 点击 **New Volume**
+4. 设置挂载路径为 `/data`
+5. 设置大小：1GB（可根据需要调整）
+6. 点击 **Create**
+
+#### 选项 B: Turso 云数据库（推荐生产环境）
+
+```bash
+# 1. 安装 Turso CLI
+brew install tursodatabase/tap/turso
+
+# 2. 创建数据库
+turso db create ax-trading-prod
+
+# 3. 获取连接信息
+turso db show ax-trading-prod --url
+turso db tokens create ax-trading-prod
+```
+
+详细对比和配置：[DATABASE_PERSISTENCE_GUIDE.md](./DATABASE_PERSISTENCE_GUIDE.md)
 
 ### 3. 配置环境变量
 
@@ -49,8 +65,13 @@ HYPERLIQUID_PRIVATE_KEY=your-private-key-here
 HYPERLIQUID_WALLET_ADDRESS=your-wallet-address-here
 HYPERLIQUID_TESTNET=false
 
-# 数据库配置（使用 Volume 路径）
+# 数据库配置
+# 选项 A: Railway Volume + 本地 SQLite
 TURSO_CONNECTION_URL=file:/data/production.db
+
+# 选项 B: Turso 云数据库（推荐生产环境）
+# TURSO_CONNECTION_URL=libsql://your-db-name.turso.io
+# TURSO_AUTH_TOKEN=your-auth-token-here
 
 # Node 环境
 NODE_ENV=production
@@ -113,7 +134,11 @@ Railway 已经自动配置了 GitHub 集成：
 
 ## 数据库管理
 
+**📖 完整指南**: [DATABASE_PERSISTENCE_GUIDE.md](./DATABASE_PERSISTENCE_GUIDE.md)
+
 ### 连接到生产数据库
+
+#### Railway Volume 模式
 
 由于数据库存储在 Volume 中，你可以通过以下方式访问：
 
@@ -141,16 +166,45 @@ Railway 已经自动配置了 GitHub 集成：
    - 点击 **Shell** 标签
    - 执行命令查看数据库
 
-### 备份数据库
-
-建议定期备份生产数据库：
+#### Turso 云数据库模式
 
 ```bash
-# 通过 Railway CLI
-railway shell
-cd /data
-# 将 production.db 复制出来
+# 查看数据库信息
+turso db show ax-trading-prod
+
+# 连接到数据库
+turso db shell ax-trading-prod
+
+# 查询数据
+turso db shell ax-trading-prod "SELECT COUNT(*) FROM strategies;"
 ```
+
+### 备份数据库
+
+#### Railway Volume 备份
+
+```bash
+# 方法 1: 导出到本地
+railway shell "cat /data/production.db" > backup_$(date +%Y%m%d).db
+
+# 方法 2: 在 shell 中备份
+railway shell
+cat /data/production.db > /tmp/backup.db
+```
+
+#### Turso 云数据库备份
+
+Turso 自动每日备份（免费层保留 30 天）：
+
+```bash
+# 查看备份列表
+turso db backups list ax-trading-prod
+
+# 手动创建备份
+turso db backup ax-trading-prod
+```
+
+**详细备份策略**: [DATABASE_PERSISTENCE_GUIDE.md#备份策略](./DATABASE_PERSISTENCE_GUIDE.md)
 
 ## 监控和日志
 
@@ -223,7 +277,16 @@ Railway 定价：
 
 ## 相关链接
 
+### 项目文档
+- [数据库持久化指南](./DATABASE_PERSISTENCE_GUIDE.md)
+- [部署检查清单](./DEPLOYMENT_CHECKLIST.md)
+- [部署修复记录](./DEPLOYMENT_FIXES.md)
+- [部署验证报告](./DEPLOYMENT_VERIFICATION.md)
+
+### 外部文档
 - [Railway 文档](https://docs.railway.app)
 - [Railway CLI](https://docs.railway.app/develop/cli)
 - [Nixpacks 文档](https://nixpacks.com)
 - [Next.js 部署文档](https://nextjs.org/docs/deployment)
+- [Turso 文档](https://docs.turso.tech)
+- [libSQL 文档](https://github.com/tursodatabase/libsql)

@@ -134,16 +134,21 @@ const snapshot = await trpc.persistentAgent.getSnapshot.query({ limit: 10 })
 
 ### 部署到 Railway（推荐）
 
-Railway 提供自动 GitHub 部署、长期运行服务、SQLite 持久化支持和公网访问。
+Railway 提供自动 GitHub 部署、长期运行服务、数据库持久化和公网访问。
 
 #### 快速部署步骤：
 
 1. 访问 [railway.app](https://railway.app) 并连接 GitHub 仓库
-2. 配置 Volume 用于 SQLite 持久化（挂载路径：`/data`）
-3. 设置环境变量（详见 [RAILWAY_DEPLOYMENT.md](./RAILWAY_DEPLOYMENT.md)）
+2. 选择数据库方案：
+   - Railway Volume + SQLite（小规模）
+   - Turso 云数据库（生产环境推荐）
+3. 设置环境变量（详见部署指南）
 4. 自动部署完成，获取公网 URL
 
-**详细部署指南**: 查看 [RAILWAY_DEPLOYMENT.md](./RAILWAY_DEPLOYMENT.md)
+**详细部署指南**:
+- [RAILWAY_DEPLOYMENT.md](./RAILWAY_DEPLOYMENT.md) - 完整部署流程
+- [DATABASE_PERSISTENCE_GUIDE.md](./DATABASE_PERSISTENCE_GUIDE.md) - 数据库持久化方案
+- [DEPLOYMENT_CHECKLIST.md](./DEPLOYMENT_CHECKLIST.md) - 部署检查清单
 
 ### CI/CD
 
