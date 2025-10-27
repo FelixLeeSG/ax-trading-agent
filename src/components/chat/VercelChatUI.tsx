@@ -49,6 +49,9 @@ interface MessageContainerProps {
   emptyState?: ReactNode
   isEmpty?: boolean
   messageCount?: number
+  onLoadMore?: () => void | Promise<void>
+  isLoadingMore?: boolean
+  hasMore?: boolean
 }
 
 export function MessageContainer({
@@ -56,6 +59,9 @@ export function MessageContainer({
   emptyState,
   isEmpty,
   messageCount = 0,
+  onLoadMore,
+  isLoadingMore = false,
+  hasMore = false,
 }: MessageContainerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
@@ -64,6 +70,8 @@ export function MessageContainer({
   const prevMessageCount = useRef(messageCount)
   const isUserScrolling = useRef(false)
   const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const prevScrollHeight = useRef(0)
+  const isLoadingRef = useRef(false)
 
   // 检查是否在底部
   const checkIfAtBottom = useCallback(() => {
@@ -85,7 +93,7 @@ export function MessageContainer({
     setNewMessageCount(0)
   }, [])
 
-  // 监听滚动事件
+  // 监听滚动事件 - 包含下拉加载逻辑
   useEffect(() => {
     const container = containerRef.current
     if (!container) return
@@ -107,6 +115,26 @@ export function MessageContainer({
       if (atBottom) {
         setNewMessageCount(0)
       }
+
+      // 下拉加载逻辑：当滚动到顶部附近时触发加载
+      const { scrollTop } = container
+      const threshold = 200 // 距离顶部200px内触发加载
+
+      if (
+        scrollTop < threshold &&
+        hasMore &&
+        !isLoadingMore &&
+        !isLoadingRef.current &&
+        onLoadMore
+      ) {
+        isLoadingRef.current = true
+        prevScrollHeight.current = container.scrollHeight
+
+        // 触发加载更多
+        Promise.resolve(onLoadMore()).finally(() => {
+          isLoadingRef.current = false
+        })
+      }
     }
 
     container.addEventListener('scroll', handleScroll, { passive: true })
@@ -116,7 +144,7 @@ export function MessageContainer({
         clearTimeout(scrollTimeoutRef.current)
       }
     }
-  }, [checkIfAtBottom])
+  }, [checkIfAtBottom, hasMore, isLoadingMore, onLoadMore])
 
   // 初始加载时滚动到底部
   useEffect(() => {
@@ -146,6 +174,22 @@ export function MessageContainer({
     prevMessageCount.current = messageCount
   }, [messageCount, isAtBottom, scrollToBottom])
 
+  // 加载更多后保持滚动位置
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container || !prevScrollHeight.current || isLoadingMore) return
+
+    // 计算新增内容的高度
+    const newScrollHeight = container.scrollHeight
+    const heightDiff = newScrollHeight - prevScrollHeight.current
+
+    if (heightDiff > 0) {
+      // 调整滚动位置，保持用户视图不变
+      container.scrollTop = container.scrollTop + heightDiff
+      prevScrollHeight.current = 0 // 重置
+    }
+  }, [messageCount, isLoadingMore])
+
   // 监听内容高度变化（用于流式消息更新）
   useEffect(() => {
     const content = contentRef.current
@@ -168,6 +212,31 @@ export function MessageContainer({
         <div className="flex h-full items-center justify-center px-4">{emptyState}</div>
       ) : (
         <div ref={contentRef} className="mx-auto max-w-4xl space-y-6 px-6 py-6">
+          {/* 加载指示器 */}
+          {isLoadingMore && hasMore && (
+            <div className="flex justify-center py-4">
+              <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+                <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24">
+                  <circle
+                    className="opacity-25"
+                    cx="12"
+                    cy="12"
+                    r="10"
+                    stroke="currentColor"
+                    strokeWidth="4"
+                    fill="none"
+                  />
+                  <path
+                    className="opacity-75"
+                    fill="currentColor"
+                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                  />
+                </svg>
+                <span>加载历史消息...</span>
+              </div>
+            </div>
+          )}
+
           {children}
         </div>
       )}

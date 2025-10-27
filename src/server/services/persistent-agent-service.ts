@@ -331,6 +331,8 @@ export class PersistentAgentService extends EventEmitter {
     const startTime = Date.now()
     const toolCalls: ToolCall[] = []
     let stepCount = 0
+    let consecutiveToolFailures = 0 // 连续工具失败计数
+    const maxConsecutiveFailures = 3 // 最大连续失败次数
 
     try {
       const stream = await this.agent.stream(mergedMessage.content, {
@@ -340,69 +342,129 @@ export class PersistentAgentService extends EventEmitter {
         },
         maxSteps: 5,
         onStepFinish: (step: any) => {
-          stepCount++
-          this.emit('step-progress', {
-            messageId: assistantMessageId,
-            stepNumber: stepCount,
-            stepType: step.toolCalls && step.toolCalls.length > 0 ? 'tool-call' : 'reasoning',
-            timestamp: new Date(),
-          })
+          try {
+            stepCount++
+            this.emit('step-progress', {
+              messageId: assistantMessageId,
+              stepNumber: stepCount,
+              stepType: step.toolCalls && step.toolCalls.length > 0 ? 'tool-call' : 'reasoning',
+              timestamp: new Date(),
+            })
 
-          // 捕获工具调用
-          if (step.toolCalls && step.toolCalls.length > 0) {
-            for (const toolCallItem of step.toolCalls as any[]) {
-              const toolCallId = uuidv4()
-              const toolName =
-                toolCallItem.toolName ||
-                toolCallItem.name ||
-                toolCallItem.tool ||
-                toolCallItem.type ||
-                'unknown'
+            // 捕获工具调用
+            if (step.toolCalls && step.toolCalls.length > 0) {
+              for (const toolCallItem of step.toolCalls as any[]) {
+                try {
+                  const toolCallId = uuidv4()
+                  const toolName =
+                    toolCallItem.toolName ||
+                    toolCallItem.name ||
+                    toolCallItem.tool ||
+                    toolCallItem.type ||
+                    'unknown'
 
-              const input = (toolCallItem.args || toolCallItem.arguments || {}) as Record<
-                string,
-                unknown
-              >
-              const output = (toolCallItem.result || toolCallItem.output || undefined) as
-                | Record<string, unknown>
-                | undefined
+                  const input = (toolCallItem.args || toolCallItem.arguments || {}) as Record<
+                    string,
+                    unknown
+                  >
+                  let output = (toolCallItem.result || toolCallItem.output || undefined) as
+                    | Record<string, unknown>
+                    | undefined
 
-              let error: string | undefined
-              if (output && typeof output === 'object') {
-                if ('success' in output && output.success === false) {
-                  error = (output as { error?: string }).error || 'Tool execution failed'
+                  // 🔥 检查工具是否存在或执行失败
+                  let error: string | undefined
+
+                  // 检查 Mastra 框架级别的错误（工具不存在等）
+                  if (toolCallItem.error) {
+                    error = typeof toolCallItem.error === 'string'
+                      ? toolCallItem.error
+                      : toolCallItem.error.message || 'Unknown tool error'
+
+                    // 特殊处理工具不存在错误
+                    if (error && (error.includes('not found') || (error.includes('Tool') && error.includes('not found')))) {
+                      console.error(`❌ Tool not found: ${toolName}`)
+                      error = `工具 "${toolName}" 不存在或未注册。请检查工具配置。`
+                      output = { success: false, error }
+                    }
+                  } else if (output && typeof output === 'object') {
+                    // 检查工具执行返回的错误
+                    if ('success' in output && output.success === false) {
+                      error = (output as { error?: string }).error || 'Tool execution failed'
+                    }
+                  }
+
+                  // 🔥 更新连续失败计数
+                  if (error) {
+                    consecutiveToolFailures++
+                    console.warn(
+                      `⚠️ Tool failure ${consecutiveToolFailures}/${maxConsecutiveFailures}: ${toolName} - ${error}`
+                    )
+                  } else {
+                    consecutiveToolFailures = 0 // 重置计数
+                  }
+
+                  const metadata = this.extractToolMetadata(toolName, input, output, error)
+
+                  const call: ToolCall = {
+                    id: toolCallId,
+                    toolId: toolName,
+                    input,
+                    output,
+                    error,
+                    duration:
+                      step.finishTime && step.startTime ? step.finishTime - step.startTime : undefined,
+                    timestamp: new Date(),
+                    metadata,
+                  }
+
+                  toolCalls.push(call)
+
+                  this.emit('tool-call', {
+                    messageId: assistantMessageId,
+                    toolCall: call,
+                  })
+
+                  console.log(`🔧 Tool called: ${call.toolId}`, {
+                    assistantMessageId,
+                    input: call.input,
+                    output: call.output,
+                    error: call.error,
+                    duration: call.duration,
+                    metadata: call.metadata,
+                  })
+                } catch (toolError) {
+                  // 🔥 捕获单个工具处理错误，不影响其他工具
+                  console.error('❌ Error processing tool call:', toolError)
+                  const errorToolCall: ToolCall = {
+                    id: uuidv4(),
+                    toolId: 'unknown',
+                    input: {},
+                    error: toolError instanceof Error ? toolError.message : 'Unknown error processing tool call',
+                    timestamp: new Date(),
+                  }
+                  toolCalls.push(errorToolCall)
+                  this.emit('tool-call', {
+                    messageId: assistantMessageId,
+                    toolCall: errorToolCall,
+                  })
+                  consecutiveToolFailures++
                 }
               }
 
-              const metadata = this.extractToolMetadata(toolName, input, output, error)
-
-              const call: ToolCall = {
-                id: toolCallId,
-                toolId: toolName,
-                input,
-                output,
-                error,
-                duration:
-                  step.finishTime && step.startTime ? step.finishTime - step.startTime : undefined,
-                timestamp: new Date(),
-                metadata,
+              // 🔥 检查连续失败是否超过阈值
+              if (consecutiveToolFailures >= maxConsecutiveFailures) {
+                console.error(
+                  `🚨 Too many consecutive tool failures (${consecutiveToolFailures}), Agent may need intervention`
+                )
               }
-
-              toolCalls.push(call)
-
-              this.emit('tool-call', {
-                messageId: assistantMessageId,
-                toolCall: call,
-              })
-              console.log(`🔧 Tool called: ${call.toolId}`, {
-                assistantMessageId,
-                input: call.input,
-                output: call.output,
-                error: call.error,
-                duration: call.duration,
-                metadata: call.metadata,
-              })
             }
+          } catch (stepError) {
+            // 🔥 捕获整个 step 处理错误，确保不影响 Agent stream
+            console.error('❌ Error in onStepFinish callback:', stepError)
+            this.emit('error', {
+              messageId: assistantMessageId,
+              error: `Step processing error: ${stepError instanceof Error ? stepError.message : 'Unknown error'}`,
+            })
           }
         },
       })
@@ -433,10 +495,32 @@ export class PersistentAgentService extends EventEmitter {
 
       const summaries = toolCalls.map(tc => tc.metadata?.summary).filter(Boolean)
 
+      // 🔥 增强响应内容，处理工具失败情况
+      let finalContent = fullText
+
+      // 如果有工具失败，添加错误总结
+      if (failureCount > 0) {
+        const failedTools = toolCalls.filter(tc => tc.error)
+        const errorSummary = failedTools
+          .map(tc => `- **${tc.toolId}**: ${tc.error}`)
+          .join('\n')
+
+        // 如果 Agent 没有输出任何内容，或内容很短，添加错误总结
+        if (!fullText || fullText.trim().length < 50) {
+          finalContent = `⚠️ **部分操作执行失败**\n\n执行过程中遇到了 ${failureCount} 个工具错误：\n\n${errorSummary}\n\n${fullText || '请检查错误详情或重试。'}`
+        } else {
+          // 如果 Agent 有输出，在末尾添加警告
+          finalContent = `${fullText}\n\n---\n\n⚠️ **注意**: 执行过程中有 ${failureCount} 个工具调用失败，请查看工具调用详情。`
+        }
+      } else if (toolCalls.length === 0 && (!fullText || fullText.trim().length < 20)) {
+        // 🔥 如果没有工具调用且没有有意义的输出，给出提示
+        finalContent = fullText || '⚠️ 无法处理该请求，请检查输入或稍后重试。'
+      }
+
       const assistantMessage: AgentMessage = {
         id: assistantMessageId,
         role: 'assistant',
-        content: fullText,
+        content: finalContent,
         timestamp: new Date(),
         toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
         metadata: {
@@ -656,8 +740,9 @@ export class PersistentAgentService extends EventEmitter {
     // 调用 Agent，使用流式响应
     const startTime = Date.now()
     const toolCalls: ToolCall[] = []
-    const toolCallTimings = new Map<string, number>() // 记录每个工具调用的开始时间
     let stepCount = 0
+    let consecutiveToolFailures = 0 // 连续工具失败计数
+    const maxConsecutiveFailures = 3 // 最大连续失败次数
 
     try {
       const stream = await this.agent.stream(queuedMessage.content, {
@@ -667,75 +752,132 @@ export class PersistentAgentService extends EventEmitter {
         },
         maxSteps: 5, // 减少最大步数以降低费用
         onStepFinish: (step: any) => {
-          stepCount++
-          // 🔥 新增：发送步骤进度事件
-          this.emit('step-progress', {
-            messageId: assistantMessageId,
-            stepNumber: stepCount,
-            stepType: step.toolCalls && step.toolCalls.length > 0 ? 'tool-call' : 'reasoning',
-            timestamp: new Date(),
-          })
-          // 捕获工具调用
-          if (step.toolCalls && step.toolCalls.length > 0) {
-            for (const toolCallItem of step.toolCalls as any[]) {
-              const toolCallStartTime = Date.now()
-              const toolCallId = uuidv4()
+          try {
+            stepCount++
+            // 🔥 新增：发送步骤进度事件
+            this.emit('step-progress', {
+              messageId: assistantMessageId,
+              stepNumber: stepCount,
+              stepType: step.toolCalls && step.toolCalls.length > 0 ? 'tool-call' : 'reasoning',
+              timestamp: new Date(),
+            })
+            // 捕获工具调用
+            if (step.toolCalls && step.toolCalls.length > 0) {
+              for (const toolCallItem of step.toolCalls as any[]) {
+                try {
+                  const toolCallId = uuidv4()
 
-              // 🔥 修复：尝试多个可能的字段名来获取工具名称
-              const toolName =
-                toolCallItem.toolName ||
-                toolCallItem.name ||
-                toolCallItem.tool ||
-                toolCallItem.type ||
-                'unknown'
+                  // 🔥 修复：尝试多个可能的字段名来获取工具名称
+                  const toolName =
+                    toolCallItem.toolName ||
+                    toolCallItem.name ||
+                    toolCallItem.tool ||
+                    toolCallItem.type ||
+                    'unknown'
 
-              const input = (toolCallItem.args || toolCallItem.arguments || {}) as Record<
-                string,
-                unknown
-              >
-              const output = (toolCallItem.result || toolCallItem.output || undefined) as
-                | Record<string, unknown>
-                | undefined
+                  const input = (toolCallItem.args || toolCallItem.arguments || {}) as Record<
+                    string,
+                    unknown
+                  >
+                  let output = (toolCallItem.result || toolCallItem.output || undefined) as
+                    | Record<string, unknown>
+                    | undefined
 
-              // 检查是否有错误
-              let error: string | undefined
-              if (output && typeof output === 'object') {
-                if ('success' in output && output.success === false) {
-                  error = (output as { error?: string }).error || 'Tool execution failed'
+                  // 🔥 检查工具是否存在或执行失败
+                  let error: string | undefined
+
+                  // 检查 Mastra 框架级别的错误（工具不存在等）
+                  if (toolCallItem.error) {
+                    error = typeof toolCallItem.error === 'string'
+                      ? toolCallItem.error
+                      : toolCallItem.error.message || 'Unknown tool error'
+
+                    // 特殊处理工具不存在错误
+                    if (error && (error.includes('not found') || (error.includes('Tool') && error.includes('not found')))) {
+                      console.error(`❌ Tool not found: ${toolName}`)
+                      error = `工具 "${toolName}" 不存在或未注册。请检查工具配置。`
+                      output = { success: false, error }
+                    }
+                  } else if (output && typeof output === 'object') {
+                    // 检查工具执行返回的错误
+                    if ('success' in output && output.success === false) {
+                      error = (output as { error?: string }).error || 'Tool execution failed'
+                    }
+                  }
+
+                  // 🔥 更新连续失败计数
+                  if (error) {
+                    consecutiveToolFailures++
+                    console.warn(
+                      `⚠️ Tool failure ${consecutiveToolFailures}/${maxConsecutiveFailures}: ${toolName} - ${error}`
+                    )
+                  } else {
+                    consecutiveToolFailures = 0 // 重置计数
+                  }
+
+                  // 提取业务元数据
+                  const metadata = this.extractToolMetadata(toolName, input, output, error)
+
+                  const call: ToolCall = {
+                    id: toolCallId,
+                    toolId: toolName,
+                    input,
+                    output,
+                    error,
+                    duration:
+                      step.finishTime && step.startTime ? step.finishTime - step.startTime : undefined,
+                    timestamp: new Date(),
+                    metadata,
+                  }
+
+                  toolCalls.push(call)
+
+                  // 🔥 修复：使用 assistant message ID 而不是用户消息 ID
+                  this.emit('tool-call', {
+                    messageId: assistantMessageId,
+                    toolCall: call,
+                  })
+                  console.log(`🔧 Tool called: ${call.toolId}`, {
+                    assistantMessageId,
+                    input: call.input,
+                    output: call.output,
+                    error: call.error,
+                    duration: call.duration,
+                    metadata: call.metadata,
+                  })
+                } catch (toolError) {
+                  // 🔥 捕获单个工具处理错误，不影响其他工具
+                  console.error('❌ Error processing tool call:', toolError)
+                  const errorToolCall: ToolCall = {
+                    id: uuidv4(),
+                    toolId: 'unknown',
+                    input: {},
+                    error: toolError instanceof Error ? toolError.message : 'Unknown error processing tool call',
+                    timestamp: new Date(),
+                  }
+                  toolCalls.push(errorToolCall)
+                  this.emit('tool-call', {
+                    messageId: assistantMessageId,
+                    toolCall: errorToolCall,
+                  })
+                  consecutiveToolFailures++
                 }
               }
 
-              // 提取业务元数据
-              const metadata = this.extractToolMetadata(toolName, input, output, error)
-
-              const call: ToolCall = {
-                id: toolCallId,
-                toolId: toolName,
-                input,
-                output,
-                error,
-                duration:
-                  step.finishTime && step.startTime ? step.finishTime - step.startTime : undefined,
-                timestamp: new Date(),
-                metadata,
+              // 🔥 检查连续失败是否超过阈值
+              if (consecutiveToolFailures >= maxConsecutiveFailures) {
+                console.error(
+                  `🚨 Too many consecutive tool failures (${consecutiveToolFailures}), Agent may need intervention`
+                )
               }
-
-              toolCalls.push(call)
-
-              // 🔥 修复：使用 assistant message ID 而不是用户消息 ID
-              this.emit('tool-call', {
-                messageId: assistantMessageId,
-                toolCall: call,
-              })
-              console.log(`🔧 Tool called: ${call.toolId}`, {
-                assistantMessageId,
-                input: call.input,
-                output: call.output,
-                error: call.error,
-                duration: call.duration,
-                metadata: call.metadata,
-              })
             }
+          } catch (stepError) {
+            // 🔥 捕获整个 step 处理错误，确保不影响 Agent stream
+            console.error('❌ Error in onStepFinish callback:', stepError)
+            this.emit('error', {
+              messageId: assistantMessageId,
+              error: `Step processing error: ${stepError instanceof Error ? stepError.message : 'Unknown error'}`,
+            })
           }
         },
       })
@@ -768,11 +910,33 @@ export class PersistentAgentService extends EventEmitter {
       // 生成执行摘要
       const summaries = toolCalls.map(tc => tc.metadata?.summary).filter(Boolean)
 
+      // 🔥 增强响应内容，处理工具失败情况
+      let finalContent = fullText
+
+      // 如果有工具失败，添加错误总结
+      if (failureCount > 0) {
+        const failedTools = toolCalls.filter(tc => tc.error)
+        const errorSummary = failedTools
+          .map(tc => `- **${tc.toolId}**: ${tc.error}`)
+          .join('\n')
+
+        // 如果 Agent 没有输出任何内容，或内容很短，添加错误总结
+        if (!fullText || fullText.trim().length < 50) {
+          finalContent = `⚠️ **部分操作执行失败**\n\n执行过程中遇到了 ${failureCount} 个工具错误：\n\n${errorSummary}\n\n${fullText || '请检查错误详情或重试。'}`
+        } else {
+          // 如果 Agent 有输出，在末尾添加警告
+          finalContent = `${fullText}\n\n---\n\n⚠️ **注意**: 执行过程中有 ${failureCount} 个工具调用失败，请查看工具调用详情。`
+        }
+      } else if (toolCalls.length === 0 && (!fullText || fullText.trim().length < 20)) {
+        // 🔥 如果没有工具调用且没有有意义的输出，给出提示
+        finalContent = fullText || '⚠️ 无法处理该请求，请检查输入或稍后重试。'
+      }
+
       // 🔥 修复：使用提前生成的 assistant message ID
       const assistantMessage: AgentMessage = {
         id: assistantMessageId,
         role: 'assistant',
-        content: fullText,
+        content: finalContent,
         timestamp: new Date(),
         toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
         metadata: {
