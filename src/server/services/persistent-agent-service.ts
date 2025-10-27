@@ -130,19 +130,9 @@ export class PersistentAgentService extends EventEmitter {
             .join(' ')
         }
 
-        // 🔥 修复：根据 metadata 判断消息来源，正确设置 role
-        let messageRole: 'user' | 'assistant' | 'system' = msg.role
-        if (msg.role === 'user' && msg.content.metadata?.source) {
-          // 如果原本是 user 角色，但 metadata 中标记了来源为 system 或 trading-bot
-          const source = msg.content.metadata.source
-          if (source === 'system' || source === 'trading-bot') {
-            messageRole = 'system'
-          }
-        }
-
         return {
           id: msg.id,
-          role: messageRole,
+          role: msg.role,
           content: textContent,
           timestamp: new Date(msg.createdAt),
           toolCalls: msg.content.toolInvocations

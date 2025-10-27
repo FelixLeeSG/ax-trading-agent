@@ -170,8 +170,8 @@ export default function PersistentAgentPage() {
       <div className="flex flex-1 flex-col">
         <VercelChatContainer>
           <VercelChatHeader
-            title="持久化交易助手"
-            subtitle="全局共享 AI 助手 · 长期记忆 · 实时交易监控"
+            title="真 · 牛马交易员"
+            subtitle="长期记忆 · 实时交易 · 又犟又听话"
             actions={
               <>
                 <ThemeToggle />

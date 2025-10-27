@@ -208,8 +208,10 @@ export function MessageBubble({
   isStreaming,
   children,
 }: MessageBubbleProps) {
-  const isUser = role === 'user'
-  const isSystem = role === 'system'
+  // 🔥 修复：根据消息内容开头判断是否为系统消息
+  const isSystemMessage = content.startsWith('【自动市场更新】') || content.startsWith('🚨 自动交易信号')
+  const isUser = role === 'user' && !isSystemMessage
+  const isSystem = role === 'system' || isSystemMessage
 
   // Ensure timestamp is a Date object
   const date = timestamp instanceof Date ? timestamp : new Date(timestamp)

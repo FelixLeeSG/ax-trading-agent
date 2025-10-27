@@ -28,7 +28,7 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, class
             const match = /language-(\w+)/.exec(className || '')
             const inline = !match
             return !inline ? (
-              <div className="group relative my-4">
+              <div className="group relative my-2 first:mt-0 last:mb-0">
                 <div className="absolute top-2 right-2 opacity-0 transition-opacity group-hover:opacity-100">
                   <button
                     onClick={() => {
@@ -39,7 +39,7 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, class
                     复制
                   </button>
                 </div>
-                <pre className="overflow-x-auto rounded-lg border border-gray-700 bg-gray-900 p-4">
+                <pre className="overflow-x-auto rounded-lg border border-gray-700 bg-gray-900 p-3">
                   <code className={className} {...rest}>
                     {children}
                   </code>
@@ -74,7 +74,7 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, class
           h1(props) {
             const { node, children, ...rest } = props
             return (
-              <h1 className="mt-6 mb-4 border-b border-gray-700 pb-2 text-3xl font-bold" {...rest}>
+              <h1 className="mt-3 mb-2 border-b border-gray-700 pb-1.5 text-2xl font-bold first:mt-0" {...rest}>
                 {children}
               </h1>
             )
@@ -82,7 +82,7 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, class
           h2(props) {
             const { node, children, ...rest } = props
             return (
-              <h2 className="mt-5 mb-3 border-b border-gray-800 pb-2 text-2xl font-bold" {...rest}>
+              <h2 className="mt-3 mb-2 border-b border-gray-800 pb-1.5 text-xl font-bold first:mt-0" {...rest}>
                 {children}
               </h2>
             )
@@ -90,7 +90,7 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, class
           h3(props) {
             const { node, children, ...rest } = props
             return (
-              <h3 className="mt-4 mb-2 text-xl font-bold" {...rest}>
+              <h3 className="mt-2 mb-1.5 text-lg font-bold first:mt-0" {...rest}>
                 {children}
               </h3>
             )
@@ -98,7 +98,7 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, class
           h4(props) {
             const { node, children, ...rest } = props
             return (
-              <h4 className="mt-3 mb-2 text-lg font-semibold" {...rest}>
+              <h4 className="mt-2 mb-1.5 text-base font-semibold first:mt-0" {...rest}>
                 {children}
               </h4>
             )
@@ -107,7 +107,7 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, class
           ul(props) {
             const { node, children, ...rest } = props
             return (
-              <ul className="my-3 ml-4 list-inside list-disc space-y-1" {...rest}>
+              <ul className="my-1.5 ml-4 list-inside list-disc space-y-0.5 first:mt-0 last:mb-0" {...rest}>
                 {children}
               </ul>
             )
@@ -115,7 +115,7 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, class
           ol(props) {
             const { node, children, ...rest } = props
             return (
-              <ol className="my-3 ml-4 list-inside list-decimal space-y-1" {...rest}>
+              <ol className="my-1.5 ml-4 list-inside list-decimal space-y-0.5 first:mt-0 last:mb-0" {...rest}>
                 {children}
               </ol>
             )
@@ -133,7 +133,7 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, class
             const { node, children, ...rest } = props
             return (
               <blockquote
-                className="my-4 border-l-4 border-blue-500 bg-blue-500/10 py-2 pl-4 italic"
+                className="my-2 border-l-4 border-blue-500 bg-blue-500/10 py-1.5 pl-3 italic first:mt-0 last:mb-0"
                 {...rest}
               >
                 {children}
@@ -144,7 +144,7 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, class
           table(props) {
             const { node, children, ...rest } = props
             return (
-              <div className="my-4 overflow-x-auto">
+              <div className="my-2 overflow-x-auto first:mt-0 last:mb-0">
                 <table
                   className="min-w-full divide-y divide-gray-700 rounded-lg border border-gray-700"
                   {...rest}
@@ -182,7 +182,7 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, class
             const { node, children, ...rest } = props
             return (
               <th
-                className="px-4 py-3 text-left text-xs font-semibold tracking-wider uppercase"
+                className="px-3 py-2 text-left text-xs font-semibold tracking-wider uppercase"
                 {...rest}
               >
                 {children}
@@ -192,7 +192,7 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, class
           td(props) {
             const { node, children, ...rest } = props
             return (
-              <td className="px-4 py-3 text-sm" {...rest}>
+              <td className="px-3 py-2 text-sm" {...rest}>
                 {children}
               </td>
             )
@@ -201,7 +201,7 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, class
           p(props) {
             const { node, children, ...rest } = props
             return (
-              <p className="my-3 leading-relaxed" {...rest}>
+              <p className="my-1 leading-relaxed first:mt-0 last:mb-0" {...rest}>
                 {children}
               </p>
             )
@@ -209,7 +209,7 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, class
           // 自定义分隔线渲染
           hr(props) {
             const { node, ...rest } = props
-            return <hr className="my-6 border-gray-700" {...rest} />
+            return <hr className="my-3 border-gray-700" {...rest} />
           },
           // 自定义图片渲染
           img(props) {
@@ -218,7 +218,7 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, class
               <img
                 alt={alt}
                 src={src}
-                className="my-4 h-auto max-w-full rounded-lg border border-gray-700"
+                className="my-2 h-auto max-w-full rounded-lg border border-gray-700 first:mt-0 last:mb-0"
                 {...rest}
               />
             )
