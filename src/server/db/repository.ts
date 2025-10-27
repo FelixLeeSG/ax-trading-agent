@@ -146,7 +146,12 @@ export class OrderRepository {
 }
 
 export class TradingLogRepository {
-  static async create(strategyId: string, eventType: string, message: string, metadata?: any) {
+  static async create(
+    strategyId: string,
+    eventType: string,
+    message: string,
+    metadata?: Record<string, unknown>
+  ) {
     const id = crypto.randomUUID()
     await db.execute(
       `

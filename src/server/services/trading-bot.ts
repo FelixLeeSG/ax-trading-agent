@@ -134,8 +134,8 @@ export class TradingBot extends EventEmitter {
         stack: error instanceof Error ? error.stack : undefined,
       })
       // Initialize with dummy clients to prevent crashes
-      this.exchange = {} as any
-      this.info = {} as any
+      this.exchange = {} as ExchangeClient
+      this.info = {} as InfoClient
     }
   }
 
@@ -336,7 +336,8 @@ export class TradingBot extends EventEmitter {
     orders.push(closeOrder)
 
     strategy.status = 'closed'
-    strategy.archiveReason = (params.reason as any) || 'manual'
+    strategy.archiveReason =
+      (params.reason as 'take_profit' | 'stop_loss' | 'expired' | 'manual') || 'manual'
     strategy.closedAt = new Date()
     strategy.updatedAt = new Date()
 

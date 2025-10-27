@@ -9,4 +9,4 @@ console.log('InfoClient constructor:', info.constructor.name)
 
 // Try to access perpetuals
 console.log('Has perpetuals property:', 'perpetuals' in info)
-console.log('Type of perpetuals:', typeof (info as any).perpetuals)
+console.log('Type of perpetuals:', typeof (info as unknown as { perpetuals: unknown }).perpetuals)

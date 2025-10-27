@@ -21,7 +21,7 @@ export const tradingRouter = router({
     .input(
       z.object({
         userId: z.string().optional(),
-        metadata: z.record(z.string(), z.any()).optional(),
+        metadata: z.record(z.string(), z.unknown()).optional(),
       })
     )
     .mutation(async ({ input }) => {
@@ -301,7 +301,10 @@ export const tradingRouter = router({
       totalPnl: strategies.reduce((sum, s) => sum + s.realizedPnl, 0),
       totalUnrealizedPnl: strategies.reduce((sum, s) => sum + s.unrealizedPnl, 0),
       totalFees: strategies.reduce((sum, s) => sum + s.entryFee + s.exitFee + s.fundingFee, 0),
-      bySymbol: {} as Record<string, any>,
+      bySymbol: {} as Record<
+        string,
+        { count: number; active: number; totalPnl: number; totalUnrealizedPnl: number }
+      >,
     }
 
     // Group by symbol

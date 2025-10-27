@@ -21,7 +21,7 @@ const openLongTool = createTool({
     stopLossPrice: z.number().optional().describe('Stop loss price'),
     expireAt: z.string().optional().describe('Expiration time (ISO 8601)'),
   }),
-  execute: async (input: any) => {
+  execute: async ({ context }) => {
     try {
       const {
         symbol,
@@ -32,7 +32,7 @@ const openLongTool = createTool({
         takeProfitPrice,
         stopLossPrice,
         expireAt,
-      } = input
+      } = context
       const result = await tradingBot.openLong({
         symbol,
         amountUsdt,
@@ -72,7 +72,7 @@ const openShortTool = createTool({
     stopLossPrice: z.number().optional().describe('Stop loss price'),
     expireAt: z.string().optional().describe('Expiration time (ISO 8601)'),
   }),
-  execute: async (input: any) => {
+  execute: async ({ context }) => {
     try {
       const {
         symbol,
@@ -83,7 +83,7 @@ const openShortTool = createTool({
         takeProfitPrice,
         stopLossPrice,
         expireAt,
-      } = input
+      } = context
       const result = await tradingBot.openShort({
         symbol,
         amountUsdt,
@@ -119,9 +119,9 @@ const closePositionTool = createTool({
     closeRatio: z.number().optional().describe('Ratio of position to close (0-1)'),
     reason: z.string().optional().describe('Reason for closing'),
   }),
-  execute: async (input: any) => {
+  execute: async ({ context }) => {
     try {
-      const { strategyId, closeType, closePrice, closeRatio, reason } = input
+      const { strategyId, closeType, closePrice, closeRatio, reason } = context
       const result = await tradingBot.closePosition({
         strategyId,
         closeType,
@@ -150,9 +150,9 @@ const getStrategyTool = createTool({
   inputSchema: z.object({
     strategyId: z.string().describe('Strategy ID'),
   }),
-  execute: async (input: any) => {
+  execute: async ({ context }) => {
     try {
-      const { strategyId } = input
+      const { strategyId } = context
       const strategy = tradingBot.getStrategy(strategyId)
       return {
         success: true,
@@ -177,9 +177,9 @@ const listStrategiesTool = createTool({
       .describe('Filter by status'),
     symbol: z.string().optional().describe('Filter by trading symbol'),
   }),
-  execute: async (input: any) => {
+  execute: async ({ context }) => {
     try {
-      const { status, symbol } = input
+      const { status, symbol } = context
       const strategies = tradingBot.listStrategies({
         status,
         symbol,
@@ -215,7 +215,10 @@ const getPortfolioSummaryTool = createTool({
         totalRealizedPnl: strategies.reduce((sum, s) => sum + s.realizedPnl, 0),
         totalUnrealizedPnl: strategies.reduce((sum, s) => sum + s.unrealizedPnl, 0),
         totalFees: strategies.reduce((sum, s) => sum + s.entryFee + s.exitFee + s.fundingFee, 0),
-        bySymbol: {} as Record<string, any>,
+        bySymbol: {} as Record<
+          string,
+          { count: number; active: number; realizedPnl: number; unrealizedPnl: number }
+        >,
       }
 
       // Group by symbol

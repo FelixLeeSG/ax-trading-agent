@@ -12,7 +12,7 @@ export interface ConversationMessage {
   sessionId: string
   role: 'user' | 'assistant'
   content: string
-  metadata?: Record<string, any>
+  metadata?: Record<string, unknown>
   createdAt: Date
 }
 
@@ -22,8 +22,8 @@ export interface ExecutionLog {
   sessionId: string
   toolId?: string
   executionStatus: 'pending' | 'success' | 'error'
-  input?: Record<string, any>
-  output?: Record<string, any>
+  input?: Record<string, unknown>
+  output?: Record<string, unknown>
   error?: string
   duration: number // milliseconds
   createdAt: Date
@@ -34,7 +34,7 @@ export interface AgentSession {
   agentId: string
   userId?: string
   status: 'active' | 'closed'
-  metadata?: Record<string, any>
+  metadata?: Record<string, unknown>
   createdAt: Date
   closedAt?: Date
 }
@@ -256,7 +256,7 @@ export async function getExecutionLogs(sessionId: string) {
 export async function createSession(
   agentId: string,
   userId?: string,
-  metadata?: Record<string, any>
+  metadata?: Record<string, unknown>
 ) {
   const id = uuidv4()
   const now = new Date().toISOString()
