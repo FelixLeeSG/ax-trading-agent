@@ -72,7 +72,7 @@ export class PersistentAgentService extends EventEmitter {
   private lastActivityTime: Date = new Date()
   private autoTriggerInterval?: NodeJS.Timeout
   private readonly autoTriggerCheckInterval = 60000 // 每 1 分钟检查一次
-  private readonly inactivityThreshold = 60000 // 1 分钟无活动则自动调起
+  private readonly inactivityThreshold = 600000 // 10 分钟无活动则自动调起
 
   private constructor(maxHistorySize = 20) {
     super()
