@@ -7,11 +7,13 @@
 项目使用 **libSQL (Turso)** 数据库，支持两种模式：
 
 ### 本地文件模式
+
 ```typescript
 TURSO_CONNECTION_URL=file:local.db
 ```
 
 ### 云数据库模式
+
 ```typescript
 TURSO_CONNECTION_URL=libsql://your-db.turso.io
 TURSO_AUTH_TOKEN=your-auth-token
@@ -22,12 +24,14 @@ TURSO_AUTH_TOKEN=your-auth-token
 ## 🚀 方案 1: Railway Volume + 本地 SQLite（推荐用于开发/小规模）
 
 **优点**:
+
 - ✅ 简单配置
 - ✅ 无额外成本
 - ✅ 数据完全在你控制下
 - ✅ 低延迟
 
 **缺点**:
+
 - ⚠️ 单实例（不支持多个副本）
 - ⚠️ 需要手动备份
 - ⚠️ 扩展性有限
@@ -37,6 +41,7 @@ TURSO_AUTH_TOKEN=your-auth-token
 #### 1. 在 Railway 创建 Volume
 
 在 Railway 项目中：
+
 1. 进入服务设置
 2. 点击 **Volumes** 标签
 3. 点击 **New Volume**
@@ -119,6 +124,7 @@ cat /data/production.db > ~/backup.db
 ## ☁️ 方案 2: Turso 云数据库（推荐用于生产环境）
 
 **优点**:
+
 - ✅ 自动备份
 - ✅ 全球边缘复制
 - ✅ 支持多实例
@@ -126,6 +132,7 @@ cat /data/production.db > ~/backup.db
 - ✅ 内置监控
 
 **缺点**:
+
 - 💰 需要 Turso 账号（有免费层）
 - 🌐 网络延迟（通常很小）
 
@@ -176,7 +183,7 @@ const authToken = process.env.TURSO_AUTH_TOKEN
 
 export const db = createClient({
   url,
-  ...(authToken && { authToken }),  // 云模式时包含 token
+  ...(authToken && { authToken }), // 云模式时包含 token
 })
 ```
 
@@ -219,18 +226,21 @@ turso db backups list ax-trading-prod
 为不同环境使用不同方案：
 
 ### 本地开发
+
 ```bash
 # .env.local
 TURSO_CONNECTION_URL=file:local.db
 ```
 
 ### Railway 测试环境
+
 ```bash
 # Railway Variables (Staging)
 TURSO_CONNECTION_URL=file:/data/staging.db
 ```
 
 ### Railway 生产环境
+
 ```bash
 # Railway Variables (Production)
 TURSO_CONNECTION_URL=libsql://ax-trading-prod-xxx.turso.io
@@ -373,6 +383,7 @@ sqlite3 /data/production.db "PRAGMA table_info(strategies);"
 **症状**: `Error: unable to open database file`
 
 **解决**:
+
 ```bash
 # 检查 Volume 是否挂载
 railway shell
@@ -391,6 +402,7 @@ echo $TURSO_CONNECTION_URL
 **症状**: `Error: attempt to write a readonly database`
 
 **解决**:
+
 ```bash
 # 检查文件权限
 ls -la /data/production.db
@@ -404,6 +416,7 @@ chmod 644 /data/production.db
 **症状**: `database is locked`
 
 **解决**:
+
 ```bash
 # 检查 WAL 模式
 sqlite3 /data/production.db "PRAGMA journal_mode;"
@@ -417,6 +430,7 @@ sqlite3 /data/production.db "PRAGMA journal_mode=WAL;"
 **症状**: `Failed to connect to Turso`
 
 **解决**:
+
 ```bash
 # 验证 URL 格式
 # 正确: libsql://xxx.turso.io
@@ -434,17 +448,20 @@ turso db shell ax-trading-prod "SELECT 1;"
 ## 📝 推荐配置
 
 ### 开发环境（本地）
+
 ```bash
 TURSO_CONNECTION_URL=file:local.db
 ```
 
 ### 测试环境（Railway）
+
 ```bash
 TURSO_CONNECTION_URL=file:/data/staging.db
 # + Railway Volume (1GB)
 ```
 
 ### 生产环境（Railway）- 小规模
+
 ```bash
 TURSO_CONNECTION_URL=file:/data/production.db
 # + Railway Volume (5GB)
@@ -452,6 +469,7 @@ TURSO_CONNECTION_URL=file:/data/production.db
 ```
 
 ### 生产环境（Railway）- 中大规模
+
 ```bash
 TURSO_CONNECTION_URL=libsql://ax-trading-prod-xxx.turso.io
 TURSO_AUTH_TOKEN=your-token-here

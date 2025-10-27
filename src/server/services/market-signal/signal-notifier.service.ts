@@ -99,9 +99,7 @@ export class SignalNotifier extends EventEmitter {
     if (lastTime) {
       const minutesAgo = (Date.now() - lastTime.getTime()) / 1000 / 60
       if (minutesAgo < this.config.cooldownMinutes) {
-        console.log(
-          `[SignalNotifier] Signal ${key} in cooldown (${minutesAgo.toFixed(1)}min ago)`
-        )
+        console.log(`[SignalNotifier] Signal ${key} in cooldown (${minutesAgo.toFixed(1)}min ago)`)
         return false
       }
     }
@@ -173,9 +171,10 @@ ${signal.reason}
       },
     })
 
-    console.log(`[SignalNotifier] Pushed signal to agent: ${signal.symbol} ${signal.action} - REQUIRES ACTION`)
+    console.log(
+      `[SignalNotifier] Pushed signal to agent: ${signal.symbol} ${signal.action} - REQUIRES ACTION`
+    )
   }
-
 
   /**
    * 启动定期摘要定时器

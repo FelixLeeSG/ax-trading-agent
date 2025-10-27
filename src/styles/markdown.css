@@ -1,0 +1,167 @@
+/* Markdown 富文本样式 */
+.markdown-content {
+  font-size: 0.9375rem;
+  line-height: 1.7;
+}
+
+/* 代码高亮主题 - GitHub Dark 风格 */
+.markdown-content pre code.hljs {
+  display: block;
+  overflow-x: auto;
+  padding: 0;
+  background: transparent;
+}
+
+/* Highlight.js GitHub Dark Theme */
+.hljs {
+  color: #c9d1d9;
+  background: #0d1117;
+}
+
+.hljs-doctag,
+.hljs-keyword,
+.hljs-meta .hljs-keyword,
+.hljs-template-tag,
+.hljs-template-variable,
+.hljs-type,
+.hljs-variable.language_ {
+  color: #ff7b72;
+}
+
+.hljs-title,
+.hljs-title.class_,
+.hljs-title.class_.inherited__,
+.hljs-title.function_ {
+  color: #d2a8ff;
+}
+
+.hljs-attr,
+.hljs-attribute,
+.hljs-literal,
+.hljs-meta,
+.hljs-number,
+.hljs-operator,
+.hljs-variable,
+.hljs-selector-attr,
+.hljs-selector-class,
+.hljs-selector-id {
+  color: #79c0ff;
+}
+
+.hljs-regexp,
+.hljs-string,
+.hljs-meta .hljs-string {
+  color: #a5d6ff;
+}
+
+.hljs-built_in,
+.hljs-symbol {
+  color: #ffa657;
+}
+
+.hljs-comment,
+.hljs-code,
+.hljs-formula {
+  color: #8b949e;
+}
+
+.hljs-name,
+.hljs-quote,
+.hljs-selector-tag,
+.hljs-selector-pseudo {
+  color: #7ee787;
+}
+
+.hljs-subst {
+  color: #c9d1d9;
+}
+
+.hljs-section {
+  color: #1f6feb;
+  font-weight: bold;
+}
+
+.hljs-bullet {
+  color: #f2cc60;
+}
+
+.hljs-emphasis {
+  color: #c9d1d9;
+  font-style: italic;
+}
+
+.hljs-strong {
+  color: #c9d1d9;
+  font-weight: bold;
+}
+
+.hljs-addition {
+  color: #aff5b4;
+  background-color: #033a16;
+}
+
+.hljs-deletion {
+  color: #ffdcd7;
+  background-color: #67060c;
+}
+
+/* 滚动条样式 */
+.markdown-content pre::-webkit-scrollbar {
+  height: 8px;
+}
+
+.markdown-content pre::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 4px;
+}
+
+.markdown-content pre::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+}
+
+.markdown-content pre::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+/* 代码块字体 */
+.markdown-content code,
+.markdown-content pre {
+  font-family:
+    'SF Mono', 'Monaco', 'Inconsolata', 'Fira Code', 'Fira Mono', 'Roboto Mono', 'Courier New',
+    monospace;
+}
+
+/* 优化文本选择 */
+.markdown-content ::selection {
+  background-color: rgba(59, 130, 246, 0.3);
+}
+
+/* 表格优化 */
+.markdown-content table {
+  font-size: 0.875rem;
+}
+
+/* 链接悬停动画 */
+.markdown-content a {
+  transition: all 0.2s ease-in-out;
+}
+
+.markdown-content a:hover {
+  text-shadow: 0 0 8px currentColor;
+}
+
+/* 列表项优化 */
+.markdown-content li {
+  margin: 0.25rem 0;
+}
+
+.markdown-content li > p {
+  margin: 0.5rem 0;
+}
+
+/* 任务列表特殊样式 */
+.markdown-content li:has(input[type='checkbox']) {
+  list-style-type: none;
+  margin-left: -1rem;
+}

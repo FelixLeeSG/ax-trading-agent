@@ -3,7 +3,10 @@
  * 测试简化版 Working Memory
  */
 
-import { getWorkingMemory, updateWorkingMemory } from '../src/server/mastra/utils/working-memory-simple'
+import {
+  getWorkingMemory,
+  updateWorkingMemory,
+} from '../src/server/mastra/utils/working-memory-simple'
 
 async function test() {
   console.log('🧪 Testing Simple Working Memory\n')
@@ -39,13 +42,15 @@ async function test() {
       maxTradeSize: memory2.tradingParameters.maxTradeSize,
     })
 
-    const isCorrect = memory2.tradingParameters.minSignalConfidence === 50 && memory2.tradingParameters.maxTradeSize === 200
+    const isCorrect =
+      memory2.tradingParameters.minSignalConfidence === 50 &&
+      memory2.tradingParameters.maxTradeSize === 200
 
     if (isCorrect) {
       console.log('\n✅ All tests passed!')
       process.exit(0)
     } else {
-      console.log('\n❌ Values don\'t match!')
+      console.log("\n❌ Values don't match!")
       process.exit(1)
     }
   } catch (error) {

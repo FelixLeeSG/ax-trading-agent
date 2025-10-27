@@ -77,7 +77,12 @@ async function testIntegration() {
         const tools = tradingAgent.getTools?.() || (tradingAgent as any).tools || []
         const toolsArray = Array.isArray(tools) ? tools : Object.values(tools)
         const marketTools = toolsArray.filter((t: any) =>
-          ['get_market_signals', 'get_current_prices', 'analyze_market_signal', 'mark_signal_processed'].includes(t.id)
+          [
+            'get_market_signals',
+            'get_current_prices',
+            'analyze_market_signal',
+            'mark_signal_processed',
+          ].includes(t.id)
         )
         console.log(`✓ Found ${marketTools.length}/4 market signal tools:`)
         marketTools.forEach((t: any) => console.log(`   - ${t.id}`))
@@ -95,7 +100,6 @@ async function testIntegration() {
     console.log('   - Check if messages were enqueued to Agent')
     console.log('   - Try asking Agent: "现在有什么交易信号？"')
     console.log('   - View signals: npx tsx scripts/view-signals.ts')
-
   } catch (error) {
     console.error('\n❌ Test failed:', error)
     throw error

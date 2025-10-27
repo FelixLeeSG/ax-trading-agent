@@ -5,6 +5,7 @@
 你遇到的问题是：**OpenRouter API key 额度已用尽**
 
 错误信息：
+
 ```
 Key limit exceeded (total limit). Manage it using https://openrouter.ai/settings/keys
 ```
@@ -24,6 +25,7 @@ Key limit exceeded (total limit). Manage it using https://openrouter.ai/settings
 5. 无需修改代码，服务会自动恢复
 
 **优点**：
+
 - 无需更改代码
 - 立即生效
 - 支持多种模型
@@ -43,6 +45,7 @@ Google Gemini 提供免费 API，性能也很不错。
    - 复制 API key
 
 2. 更新 `.env` 文件：
+
    ```bash
    # 注释掉 OpenRouter 配置
    # OPENROUTER_API_KEY=your-old-key
@@ -54,6 +57,7 @@ Google Gemini 提供免费 API，性能也很不错。
    ```
 
 3. 更新 `src/server/mastra/agents/trading.agent.ts`：
+
    ```typescript
    // 找到这一行（大约第 544 行）：
    model: process.env.OPENROUTER_MODEL || 'google/gemini-2.5-flash-lite',
@@ -71,6 +75,7 @@ Google Gemini 提供免费 API，性能也很不错。
    ```
 
 **优点**：
+
 - 完全免费（有限额但足够开发使用）
 - 性能优秀
 - 低延迟
@@ -89,11 +94,13 @@ Anthropic 提供 $5 免费额度。
    - 创建 API key
 
 2. 安装 Anthropic SDK：
+
    ```bash
    pnpm add @anthropic-ai/sdk
    ```
 
 3. 更新 `.env`：
+
    ```bash
    ANTHROPIC_API_KEY=your-anthropic-key
    ANTHROPIC_MODEL=claude-3-5-haiku-20241022
@@ -102,6 +109,7 @@ Anthropic 提供 $5 免费额度。
 4. 更新 Agent 配置（较复杂，需要适配 Mastra）
 
 **优点**：
+
 - 高质量响应
 - 有免费额度
 - 适合生产环境
@@ -113,9 +121,11 @@ Anthropic 提供 $5 免费额度。
 **最简单的方案是方案 1 或方案 2：**
 
 ### 如果你想立即恢复（5分钟内）
+
 → 选择**方案 1**，充值 OpenRouter（$5-$10）
 
 ### 如果你想免费使用
+
 → 选择**方案 2**，使用 Google Gemini
 
 ---
@@ -130,6 +140,7 @@ npx tsx scripts/test-persistent-agent.ts
 ```
 
 或者直接访问：
+
 ```
 http://localhost:3002/persistent-agent
 ```
@@ -151,6 +162,7 @@ http://localhost:3002/persistent-agent
 ## 🆘 需要帮助？
 
 如果遇到问题，请查看：
+
 - OpenRouter 文档: https://openrouter.ai/docs
 - Google AI 文档: https://ai.google.dev/docs
 - Mastra 文档: https://mastra.ai/docs

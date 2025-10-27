@@ -146,7 +146,9 @@ export default function PersistentAgentPage() {
       setHasMoreMessages(snapshot.hasMore ?? false) // 是否还有更多消息
       setIsInitialized(true)
 
-      console.log(`📜 初始加载了 ${snapshot.messages.length} 条消息，总共 ${snapshot.totalCount} 条，还有更多: ${snapshot.hasMore}`)
+      console.log(
+        `📜 初始加载了 ${snapshot.messages.length} 条消息，总共 ${snapshot.totalCount} 条，还有更多: ${snapshot.hasMore}`
+      )
     }
   }, [snapshot, isInitialized, setMessages])
 
@@ -168,138 +170,173 @@ export default function PersistentAgentPage() {
       <div className="flex flex-1 flex-col">
         <VercelChatContainer>
           <VercelChatHeader
-        title="持久化交易助手"
-        subtitle="全局共享 AI 助手 · 长期记忆 · 实时交易监控"
-        actions={
-          <>
-            <ThemeToggle />
-            <Link href="/trading-stream" className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800">
-              交易对话
-            </Link>
-            <Link href="/" className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800">
-              首页
-            </Link>
-          </>
-        }
-        statusBar={
-          <div className="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 dark:border-gray-800 dark:bg-gray-900">
-            <VercelStatusBadge
-              label="连接"
-              value={connectionStatus === 'connected' ? '已连接' : connectionStatus === 'error' ? '错误' : '断开'}
-              variant={connectionStatus === 'connected' ? 'success' : connectionStatus === 'error' ? 'warning' : 'default'}
-              isAnimated={connectionStatus === 'connected'}
-            />
-            {queueStatus && (
-              <>
-                <VercelStatusBadge
-                  label="状态"
-                  value={queueStatus.isProcessing ? '处理中' : '空闲'}
-                  variant={queueStatus.isProcessing ? 'success' : 'default'}
-                  isAnimated={queueStatus.isProcessing}
-                />
-                <VercelStatusBadge label="队列" value={queueStatus.queueLength} />
-                <VercelStatusBadge label="历史" value={`${queueStatus.historySize}/${queueStatus.maxHistorySize}`} />
-              </>
-            )}
-            {processingState.isProcessing && (
-              <VercelStatusBadge
-                label="工作流步骤"
-                value={`${processingState.stepCount}/5`}
-                variant="success"
-                isAnimated={true}
-              />
-            )}
-          </div>
-        }
-      />
-
-      <VercelMessageContainer
-        isEmpty={allMessages.length === 0}
-        messageCount={allMessages.length}
-        emptyState={
-          <VercelEmptyState
-            icon={<Bot className="mx-auto h-12 w-12 text-gray-400" />}
             title="持久化交易助手"
-            description="全局共享的 AI 助手，具有长期记忆功能，自动接收交易系统状态更新并提供智能分析建议。"
+            subtitle="全局共享 AI 助手 · 长期记忆 · 实时交易监控"
+            actions={
+              <>
+                <ThemeToggle />
+                <Link
+                  href="/trading-stream"
+                  className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                >
+                  交易对话
+                </Link>
+                <Link
+                  href="/"
+                  className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                >
+                  首页
+                </Link>
+              </>
+            }
+            statusBar={
+              <div className="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 dark:border-gray-800 dark:bg-gray-900">
+                <VercelStatusBadge
+                  label="连接"
+                  value={
+                    connectionStatus === 'connected'
+                      ? '已连接'
+                      : connectionStatus === 'error'
+                        ? '错误'
+                        : '断开'
+                  }
+                  variant={
+                    connectionStatus === 'connected'
+                      ? 'success'
+                      : connectionStatus === 'error'
+                        ? 'warning'
+                        : 'default'
+                  }
+                  isAnimated={connectionStatus === 'connected'}
+                />
+                {queueStatus && (
+                  <>
+                    <VercelStatusBadge
+                      label="状态"
+                      value={queueStatus.isProcessing ? '处理中' : '空闲'}
+                      variant={queueStatus.isProcessing ? 'success' : 'default'}
+                      isAnimated={queueStatus.isProcessing}
+                    />
+                    <VercelStatusBadge label="队列" value={queueStatus.queueLength} />
+                    <VercelStatusBadge
+                      label="历史"
+                      value={`${queueStatus.historySize}/${queueStatus.maxHistorySize}`}
+                    />
+                  </>
+                )}
+                {processingState.isProcessing && (
+                  <VercelStatusBadge
+                    label="工作流步骤"
+                    value={`${processingState.stepCount}/5`}
+                    variant="success"
+                    isAnimated={true}
+                  />
+                )}
+              </div>
+            }
           />
-        }
-      >
-        {/* 加载更多按钮 */}
-        {hasMoreMessages && allMessages.length > 0 && (
-          <div className="flex justify-center py-4">
-            <button
-              onClick={handleLoadMore}
-              disabled={isLoadingMore}
-              className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm transition-all hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
-            >
-              {isLoadingMore ? (
-                <span className="flex items-center gap-2">
-                  <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                  </svg>
-                  加载中...
-                </span>
-              ) : (
-                `加载更多历史消息 (已加载 ${loadedMessagesCount} 条)`
-              )}
-            </button>
-          </div>
-        )}
 
-        {allMessages.map(message => (
-          <VercelMessageBubble
-            key={message.id}
-            role={message.role}
-            content={message.content}
-            timestamp={message.timestamp}
-            isStreaming={message.isStreaming}
-          >
-            {message.toolCalls && message.toolCalls.length > 0 && (
-              <WorkflowVisualization
-                toolCalls={message.toolCalls}
-                isStreaming={message.isStreaming}
+          <VercelMessageContainer
+            isEmpty={allMessages.length === 0}
+            messageCount={allMessages.length}
+            emptyState={
+              <VercelEmptyState
+                icon={<Bot className="mx-auto h-12 w-12 text-gray-400" />}
+                title="持久化交易助手"
+                description="全局共享的 AI 助手，具有长期记忆功能，自动接收交易系统状态更新并提供智能分析建议。"
               />
-            )}
-
-            {message.metadata && Object.keys(message.metadata).length > 0 && (
-              <div className="mt-3 space-y-1 border-t border-gray-200 pt-3 text-xs text-gray-600 dark:border-gray-700 dark:text-gray-400">
-                {typeof message.metadata.duration === 'number' && (
-                  <div>⏱️ 耗时: {message.metadata.duration}ms</div>
-                )}
-                {typeof message.metadata.toolCallCount === 'number' && message.metadata.toolCallCount > 0 && (
-                  <div>
-                    🔧 工具调用: {(message.metadata.successCount as number) || 0} 成功 / {(message.metadata.failureCount as number) || 0} 失败
-                  </div>
-                )}
-                <details>
-                  <summary className="cursor-pointer text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
-                    查看详细元数据
-                  </summary>
-                  <pre className="mt-2 overflow-auto rounded bg-gray-100 p-2 text-xs dark:bg-gray-800 dark:text-gray-300">
-                    {JSON.stringify(message.metadata, null, 2)}
-                  </pre>
-                </details>
+            }
+          >
+            {/* 加载更多按钮 */}
+            {hasMoreMessages && allMessages.length > 0 && (
+              <div className="flex justify-center py-4">
+                <button
+                  onClick={handleLoadMore}
+                  disabled={isLoadingMore}
+                  className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm transition-all hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+                >
+                  {isLoadingMore ? (
+                    <span className="flex items-center gap-2">
+                      <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24">
+                        <circle
+                          className="opacity-25"
+                          cx="12"
+                          cy="12"
+                          r="10"
+                          stroke="currentColor"
+                          strokeWidth="4"
+                          fill="none"
+                        />
+                        <path
+                          className="opacity-75"
+                          fill="currentColor"
+                          d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                        />
+                      </svg>
+                      加载中...
+                    </span>
+                  ) : (
+                    `加载更多历史消息 (已加载 ${loadedMessagesCount} 条)`
+                  )}
+                </button>
               </div>
             )}
-          </VercelMessageBubble>
-        ))}
-      </VercelMessageContainer>
 
-      <VercelChatInput
-        value={inputValue}
-        onChange={setInputValue}
-        onSubmit={handleSubmit}
-        placeholder="发送消息... (例如: 帮我查看当前持仓)"
-        disabled={sendMessage.isPending}
-        isLoading={sendMessage.isPending}
-        hint="此助手会自动接收交易状态更新并提供分析建议"
-      />
-    </VercelChatContainer>
+            {allMessages.map(message => (
+              <VercelMessageBubble
+                key={message.id}
+                role={message.role}
+                content={message.content}
+                timestamp={message.timestamp}
+                isStreaming={message.isStreaming}
+              >
+                {message.toolCalls && message.toolCalls.length > 0 && (
+                  <WorkflowVisualization
+                    toolCalls={message.toolCalls}
+                    isStreaming={message.isStreaming}
+                  />
+                )}
+
+                {message.metadata && Object.keys(message.metadata).length > 0 && (
+                  <div className="mt-3 space-y-1 border-t border-gray-200 pt-3 text-xs text-gray-600 dark:border-gray-700 dark:text-gray-400">
+                    {typeof message.metadata.duration === 'number' && (
+                      <div>⏱️ 耗时: {message.metadata.duration}ms</div>
+                    )}
+                    {typeof message.metadata.toolCallCount === 'number' &&
+                      message.metadata.toolCallCount > 0 && (
+                        <div>
+                          🔧 工具调用: {(message.metadata.successCount as number) || 0} 成功 /{' '}
+                          {(message.metadata.failureCount as number) || 0} 失败
+                        </div>
+                      )}
+                    <details>
+                      <summary className="cursor-pointer text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
+                        查看详细元数据
+                      </summary>
+                      <pre className="mt-2 overflow-auto rounded bg-gray-100 p-2 text-xs dark:bg-gray-800 dark:text-gray-300">
+                        {JSON.stringify(message.metadata, null, 2)}
+                      </pre>
+                    </details>
+                  </div>
+                )}
+              </VercelMessageBubble>
+            ))}
+          </VercelMessageContainer>
+
+          <VercelChatInput
+            value={inputValue}
+            onChange={setInputValue}
+            onSubmit={handleSubmit}
+            placeholder="发送消息... (例如: 帮我查看当前持仓)"
+            disabled={sendMessage.isPending}
+            isLoading={sendMessage.isPending}
+            hint="此助手会自动接收交易状态更新并提供分析建议"
+          />
+        </VercelChatContainer>
       </div>
 
       {/* 右侧面板 */}
-      <div className="w-96 border-l border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950 flex flex-col">
+      <div className="flex w-96 flex-col border-l border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950">
         {/* 标签切换器 */}
         <div className="flex border-b border-gray-200 dark:border-gray-800">
           <button
@@ -307,7 +344,7 @@ export default function PersistentAgentPage() {
             className={`flex-1 px-4 py-3 text-sm font-medium transition-colors ${
               rightPanelTab === 'market'
                 ? 'border-b-2 border-blue-500 text-blue-600 dark:text-blue-400'
-                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
             }`}
           >
             市场数据
@@ -317,7 +354,7 @@ export default function PersistentAgentPage() {
             className={`flex-1 px-4 py-3 text-sm font-medium transition-colors ${
               rightPanelTab === 'trades'
                 ? 'border-b-2 border-blue-500 text-blue-600 dark:text-blue-400'
-                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
             }`}
           >
             交易记录

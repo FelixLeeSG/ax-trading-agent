@@ -38,9 +38,7 @@ export function ToolCallCard({ toolCall }: ToolCallCardProps) {
           >
             {toolCall.toolId}
           </span>
-          {hasError && (
-            <span className="text-xs text-red-600 dark:text-red-400">(执行失败)</span>
-          )}
+          {hasError && <span className="text-xs text-red-600 dark:text-red-400">(执行失败)</span>}
           {!hasError && hasOutput && (
             <span className="text-xs text-green-600 dark:text-green-400">(已完成)</span>
           )}

@@ -121,6 +121,7 @@ await fetch('/api/trpc/trading.openLong', {
 ```
 
 观察：
+
 1. 🔧 工具调用卡片展开
 2. 查看 `open_long` 的输入输出
 3. Agent 根据结果给出反馈
@@ -220,6 +221,7 @@ A: 检查服务器是否正常启动，查看控制台是否有错误信息。
 ### Q: 发送消息后没有响应？
 
 A:
+
 1. 检查服务器日志
 2. 确认 OPENROUTER_API_KEY 或其他 AI 服务配置正确
 3. 查看浏览器 Network 标签是否有错误
@@ -227,6 +229,7 @@ A:
 ### Q: Trading Bot 事件没有推送？
 
 A:
+
 1. 确认 trading-bot-integration 已初始化
 2. 检查 trading-bot 的 EventEmitter 事件是否正常触发
 3. 查看服务器日志中是否有 "📊 Strategy update pushed to agent"
@@ -234,6 +237,7 @@ A:
 ### Q: 多个标签页不同步？
 
 A:
+
 1. 检查 WebSocket 连接是否建立
 2. 查看控制台是否有 "📡 Agent subscription started"
 3. 确认没有防火墙阻止 WebSocket

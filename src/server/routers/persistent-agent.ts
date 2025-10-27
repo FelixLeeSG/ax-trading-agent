@@ -79,7 +79,16 @@ export const persistentAgentRouter = router({
    */
   subscribe: publicProcedure.subscription(() => {
     return observable<{
-      type: 'message' | 'chunk' | 'tool-call' | 'complete' | 'error' | 'message-enqueued' | 'heartbeat' | 'processing-start' | 'step-progress'
+      type:
+        | 'message'
+        | 'chunk'
+        | 'tool-call'
+        | 'complete'
+        | 'error'
+        | 'message-enqueued'
+        | 'heartbeat'
+        | 'processing-start'
+        | 'step-progress'
       data: unknown
       timestamp: Date
     }>(emit => {
@@ -104,7 +113,11 @@ export const persistentAgentRouter = router({
       }
 
       // 🔥 新增：处理开始事件
-      const onProcessingStart = (data: { messageId: string; userMessageId: string; timestamp: Date }) => {
+      const onProcessingStart = (data: {
+        messageId: string
+        userMessageId: string
+        timestamp: Date
+      }) => {
         emit.next({
           type: 'processing-start',
           data: {
@@ -117,7 +130,12 @@ export const persistentAgentRouter = router({
       }
 
       // 🔥 新增：步骤进度事件
-      const onStepProgress = (data: { messageId: string; stepNumber: number; stepType: string; timestamp: Date }) => {
+      const onStepProgress = (data: {
+        messageId: string
+        stepNumber: number
+        stepType: string
+        timestamp: Date
+      }) => {
         emit.next({
           type: 'step-progress',
           data: {
@@ -330,7 +348,10 @@ export const persistentAgentRouter = router({
           const availableBalance = accountValue - totalMarginUsed
 
           // 计算总盈亏
-          const totalUnrealizedPnl = positions.reduce((sum: number, p: any) => sum + p.unrealizedPnl, 0)
+          const totalUnrealizedPnl = positions.reduce(
+            (sum: number, p: any) => sum + p.unrealizedPnl,
+            0
+          )
 
           const portfolioSummary = {
             // 账户信息

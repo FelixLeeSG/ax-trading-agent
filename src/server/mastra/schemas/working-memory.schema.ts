@@ -23,7 +23,10 @@ const marketViewSchema = z.object({
     })
     .optional(),
   // 新增字段
-  invalidationCondition: z.string().optional().describe('观点失效条件，如 "Close below 4080 within next 3 candles"'),
+  invalidationCondition: z
+    .string()
+    .optional()
+    .describe('观点失效条件，如 "Close below 4080 within next 3 candles"'),
   technicalSetup: z.string().optional().describe('技术形态描述'),
   entryReason: z.string().optional().describe('入场理由'),
   expectedDuration: z.string().optional().describe('预期持仓时间，如 "2-4 hours", "1-2 days"'),

@@ -3,11 +3,13 @@
 ## 如何访问
 
 1. **启动服务**
+
    ```bash
    npm run dev
    ```
 
 2. **打开持久化 Agent 页面**
+
    ```
    http://localhost:3000/persistent-agent
    ```
@@ -21,6 +23,7 @@
 ### 📊 查看当前参数
 
 #### 查看所有参数
+
 ```
 你: 显示当前的交易参数配置
 或: 我想看看现在的风控设置
@@ -52,6 +55,7 @@ Agent 会调用 `get_trading_parameters(category='risk'/'signal'/'stop_loss')` �
 ```
 
 Agent 会：
+
 - 调用 `update_trading_parameters(maxTradeSize=200, maxPortfolioExposure=2000)`
 - 确认修改
 - 说明新的风险水平
@@ -66,6 +70,7 @@ Agent 会：
 ```
 
 Agent 会：
+
 - 调用 `update_trading_parameters(maxTradeSize=50, maxPortfolioExposure=500, maxPositionsPerSymbol=1)`
 - 更新配置
 - 解释新的保守策略
@@ -80,6 +85,7 @@ Agent 会：
 ```
 
 Agent 会：
+
 - 调用 `update_trading_parameters(minSignalConfidence=80, minSignalStrength='high', rsiOversold=25, rsiOverbought=75)`
 - 说明这会过滤掉更多信号，但质量更高
 
@@ -92,6 +98,7 @@ Agent 会：
 ```
 
 Agent 会：
+
 - 调用 `update_trading_parameters(defaultStopLossPercent=3, defaultTakeProfitPercent=8)`
 - 计算新的盈亏比
 - 评估风险收益比变化
@@ -105,6 +112,7 @@ Agent 会：
 ```
 
 Agent 会：
+
 - 调用 `update_trading_parameters(maxDailyTrades=5, maxDailyLoss=100)`
 - 说明这些限制的保护作用
 
@@ -113,31 +121,40 @@ Agent 会：
 ## 快速参数调整命令
 
 ### 保守模式
+
 ```
 你: 切换到保守模式
 ```
+
 Agent 会设置：
+
 - minTradeSize: 30, maxTradeSize: 50
 - maxPortfolioExposure: 500
 - minSignalConfidence: 80
 - defaultStopLossPercent: 3
 
 ### 平衡模式（默认）
+
 ```
 你: 恢复默认设置
 或: 使用平衡模式
 ```
+
 Agent 会设置：
+
 - minTradeSize: 50, maxTradeSize: 100
 - maxPortfolioExposure: 1000
 - minSignalConfidence: 70
 - defaultStopLossPercent: 5
 
 ### 激进模式
+
 ```
 你: 切换到激进模式，我想要更高收益
 ```
+
 Agent 会设置：
+
 - minTradeSize: 100, maxTradeSize: 200
 - maxPortfolioExposure: 2000
 - minSignalConfidence: 65
@@ -213,27 +230,29 @@ Agent: ✅ 止盈已更新到 12%
 
 ## 参数说明速查表
 
-| 参数 | 说明 | 建议范围 | 影响 |
-|------|------|---------|------|
-| minSignalConfidence | 最低置信度 | 60-85% | 越高越保守，信号越少但质量越高 |
-| minSignalStrength | 最低强度 | low/medium/high | high = 只接受强信号 |
-| rsiOversold | RSI 超卖 | 20-35 | 越低越激进（追低） |
-| rsiOverbought | RSI 超买 | 65-85 | 越高越激进（追高） |
-| minTradeSize | 最小金额 | 10-100 | 每次最少投入 |
-| maxTradeSize | 最大金额 | 50-300 | 每次最多投入 |
-| maxPortfolioExposure | 最大敞口 | 500-3000 | 总投资上限 |
-| maxPositionsPerSymbol | 单币最大仓位 | 1-3 | 1 = 不加仓 |
-| defaultStopLossPercent | 默认止损 | 2-10% | 越小越容易止损 |
-| defaultTakeProfitPercent | 默认止盈 | 5-20% | 目标利润 |
-| maxDailyTrades | 每日最大交易 | 3-20 | 防止过度交易 |
-| maxDailyLoss | 每日最大亏损 | 50-500 | 每日亏损熔断 |
+| 参数                     | 说明         | 建议范围        | 影响                           |
+| ------------------------ | ------------ | --------------- | ------------------------------ |
+| minSignalConfidence      | 最低置信度   | 60-85%          | 越高越保守，信号越少但质量越高 |
+| minSignalStrength        | 最低强度     | low/medium/high | high = 只接受强信号            |
+| rsiOversold              | RSI 超卖     | 20-35           | 越低越激进（追低）             |
+| rsiOverbought            | RSI 超买     | 65-85           | 越高越激进（追高）             |
+| minTradeSize             | 最小金额     | 10-100          | 每次最少投入                   |
+| maxTradeSize             | 最大金额     | 50-300          | 每次最多投入                   |
+| maxPortfolioExposure     | 最大敞口     | 500-3000        | 总投资上限                     |
+| maxPositionsPerSymbol    | 单币最大仓位 | 1-3             | 1 = 不加仓                     |
+| defaultStopLossPercent   | 默认止损     | 2-10%           | 越小越容易止损                 |
+| defaultTakeProfitPercent | 默认止盈     | 5-20%           | 目标利润                       |
+| maxDailyTrades           | 每日最大交易 | 3-20            | 防止过度交易                   |
+| maxDailyLoss             | 每日最大亏损 | 50-500          | 每日亏损熔断                   |
 
 ---
 
 ## 实用技巧
 
 ### 1. 渐进式调整
+
 不要一次改太多，观察效果后再继续调整：
+
 ```
 你: 先把置信度提高到 72%，观察一天
 （第二天）
@@ -241,6 +260,7 @@ Agent: ✅ 止盈已更新到 12%
 ```
 
 ### 2. 基于数据决策
+
 ```
 你: 查看最近 7 天的交易记录，胜率如何？
 Agent: [显示数据]
@@ -249,6 +269,7 @@ Agent: [显示数据]
 ```
 
 ### 3. 季节性调整
+
 ```
 你: 周末市场波动大，临时提高一下止损到 6%
 （周一）
@@ -256,6 +277,7 @@ Agent: [显示数据]
 ```
 
 ### 4. 组合策略
+
 ```
 你: 创建一个"熊市策略"：
     - 提高置信度到 80%
@@ -269,19 +291,23 @@ Agent: [显示数据]
 ## 注意事项
 
 ⚠️ **参数修改后立即生效**
+
 - Agent 在下一次决策时会使用新参数
 - 已有持仓不受影响
 
 ⚠️ **参数会持久化保存**
+
 - 重启服务后仍然有效
 - 记得定期检查配置
 
 ⚠️ **合理设置参数范围**
+
 - maxTradeSize 必须 >= minTradeSize
 - 止盈应该大于止损（保持正向盈亏比）
 - 不要设置极端值
 
 ⚠️ **修改会记录到反思日志**
+
 - 所有修改都有历史记录
 - 可以追溯查看
 
@@ -311,12 +337,14 @@ A: 目前是全局参数，未来可以扩展为按币种配置。
 在正式使用前，建议：
 
 1. **熟悉查看命令**
+
    ```
    显示当前交易参数
    查看风险管理设置
    ```
 
 2. **小幅调整测试**
+
    ```
    把最大交易金额改为 60 USDT（小幅降低）
    ```

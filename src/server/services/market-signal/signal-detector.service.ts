@@ -299,7 +299,9 @@ export class SignalDetectorService {
     if (lastSignalTime) {
       const minutesAgo = (Date.now() - lastSignalTime.getTime()) / 1000 / 60
       if (minutesAgo < this.config.signalCooldown) {
-        console.log(`[SignalDetector] Signal ${key} still in cooldown (${minutesAgo.toFixed(1)}min ago)`)
+        console.log(
+          `[SignalDetector] Signal ${key} still in cooldown (${minutesAgo.toFixed(1)}min ago)`
+        )
         return false
       }
     }
@@ -330,9 +332,9 @@ export class SignalDetectorService {
    */
   private mapCoinGeckoToHL(coinGeckoId: string): string {
     const mapping: Record<string, string> = {
-      'bitcoin': 'BTC',
-      'ethereum': 'ETH',
-      'solana': 'SOL',
+      bitcoin: 'BTC',
+      ethereum: 'ETH',
+      solana: 'SOL',
     }
     return mapping[coinGeckoId] || coinGeckoId.toUpperCase()
   }

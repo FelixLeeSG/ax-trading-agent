@@ -44,7 +44,8 @@ async function testAgentTools() {
       trackedStrategies: strategies.length,
       trackedActive: strategies.filter(s => s.status === 'active').length,
       bySymbol,
-      hasMismatch: realPositions.totalPositions !== strategies.filter(s => s.status === 'active').length,
+      hasMismatch:
+        realPositions.totalPositions !== strategies.filter(s => s.status === 'active').length,
     }
 
     console.log('\n✅ Portfolio Summary Result:')
@@ -61,7 +62,8 @@ async function testAgentTools() {
       success: true,
       data: strategies,
       count: strategies.length,
-      warning: 'This shows tracked strategies only. For real positions on Hyperliquid, use get_real_positions.',
+      warning:
+        'This shows tracked strategies only. For real positions on Hyperliquid, use get_real_positions.',
     }
     console.log('\n✅ List Strategies Result:')
     console.log(JSON.stringify(listResult, null, 2))
@@ -76,7 +78,9 @@ async function testAgentTools() {
     if (portfolioSummary.hasMismatch) {
       console.log(`\n  ⚠️  IMPORTANT: Mismatch detected!`)
       console.log(`      Real positions: ${realPositions.totalPositions}`)
-      console.log(`      Tracked strategies: ${strategies.filter(s => s.status === 'active').length}`)
+      console.log(
+        `      Tracked strategies: ${strategies.filter(s => s.status === 'active').length}`
+      )
       console.log(`      This is why Agent needs to use get_real_positions!`)
     }
 

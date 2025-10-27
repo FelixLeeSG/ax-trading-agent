@@ -21,10 +21,7 @@ export const getMarketSignalsTool = createTool({
 - 制定交易策略时`,
   inputSchema: z.object({
     limit: z.number().optional().default(10).describe('返回信号数量，默认10条'),
-    symbol: z
-      .string()
-      .optional()
-      .describe('过滤特定币种（BTC/ETH/SOL），不填则返回所有'),
+    symbol: z.string().optional().describe('过滤特定币种（BTC/ETH/SOL），不填则返回所有'),
     onlyUnprocessed: z
       .boolean()
       .optional()
@@ -165,15 +162,10 @@ export const analyzeMarketSignalTool = createTool({
       }
 
       // 获取历史快照用于趋势分析
-      const historicalSnapshots = await SnapshotRepository.findSnapshots(
-        symbol.toUpperCase(),
-        20
-      )
+      const historicalSnapshots = await SnapshotRepository.findSnapshots(symbol.toUpperCase(), 20)
 
       // 计算趋势
-      const priceChanges = historicalSnapshots
-        .slice(0, 5)
-        .map(s => s.price_change_percentage_24h)
+      const priceChanges = historicalSnapshots.slice(0, 5).map(s => s.price_change_percentage_24h)
       const avgChange = priceChanges.reduce((a, b) => a + b, 0) / priceChanges.length
 
       return {

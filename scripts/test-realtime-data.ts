@@ -25,12 +25,20 @@ async function testRealtimeData() {
     const clearinghouseState = await info.clearinghouseState({ user: walletAddress })
 
     console.log('\n💰 账户余额信息:')
-    console.log(`- 账户总值: $${parseFloat(clearinghouseState.marginSummary.accountValue).toFixed(2)}`)
-    console.log(`- 已用保证金: $${parseFloat(clearinghouseState.marginSummary.totalMarginUsed).toFixed(2)}`)
-    console.log(`- 可用余额: $${(parseFloat(clearinghouseState.marginSummary.accountValue) - parseFloat(clearinghouseState.marginSummary.totalMarginUsed)).toFixed(2)}`)
+    console.log(
+      `- 账户总值: $${parseFloat(clearinghouseState.marginSummary.accountValue).toFixed(2)}`
+    )
+    console.log(
+      `- 已用保证金: $${parseFloat(clearinghouseState.marginSummary.totalMarginUsed).toFixed(2)}`
+    )
+    console.log(
+      `- 可用余额: $${(parseFloat(clearinghouseState.marginSummary.accountValue) - parseFloat(clearinghouseState.marginSummary.totalMarginUsed)).toFixed(2)}`
+    )
 
     console.log('\n📈 持仓信息:')
-    const positions = clearinghouseState.assetPositions.filter((p: any) => parseFloat(p.position.szi) !== 0)
+    const positions = clearinghouseState.assetPositions.filter(
+      (p: any) => parseFloat(p.position.szi) !== 0
+    )
 
     if (positions.length === 0) {
       console.log('  无持仓')
@@ -53,7 +61,6 @@ async function testRealtimeData() {
 
     console.log('\n✅ 实时数据获取测试完成！')
     process.exit(0)
-
   } catch (error) {
     console.error('❌ 测试失败:', error)
     process.exit(1)

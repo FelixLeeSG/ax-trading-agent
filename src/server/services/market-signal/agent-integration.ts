@@ -51,7 +51,9 @@ export class MarketSignalAgentIntegration {
     })
   }
 
-  public static getInstance(config?: Partial<AgentIntegrationConfig>): MarketSignalAgentIntegration {
+  public static getInstance(
+    config?: Partial<AgentIntegrationConfig>
+  ): MarketSignalAgentIntegration {
     if (!MarketSignalAgentIntegration.instance) {
       MarketSignalAgentIntegration.instance = new MarketSignalAgentIntegration(config)
     }
@@ -158,9 +160,8 @@ const getConfigFromEnv = (): Partial<AgentIntegrationConfig> => {
 }
 
 // 导出单例实例
-export const marketSignalAgentIntegration = MarketSignalAgentIntegration.getInstance(
-  getConfigFromEnv()
-)
+export const marketSignalAgentIntegration =
+  MarketSignalAgentIntegration.getInstance(getConfigFromEnv())
 
 // 自动初始化
 marketSignalAgentIntegration.initialize()

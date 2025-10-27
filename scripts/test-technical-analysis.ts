@@ -26,7 +26,7 @@ async function testTechnicalAnalysis() {
       console.log(`✓ Fetched ${ohlcData.length} candles`)
       console.log(`   Current price: $${ohlcData[ohlcData.length - 1].close.toFixed(2)}`)
       console.log(
-        `   First price: $${ohlcData[0].close.toFixed(2)} (${((((ohlcData[ohlcData.length - 1].close - ohlcData[0].close) / ohlcData[0].close) * 100)).toFixed(2)}% change)`
+        `   First price: $${ohlcData[0].close.toFixed(2)} (${(((ohlcData[ohlcData.length - 1].close - ohlcData[0].close) / ohlcData[0].close) * 100).toFixed(2)}% change)`
       )
 
       // 2. Calculate indicators
@@ -42,15 +42,9 @@ async function testTechnicalAnalysis() {
         console.log(`   MACD Histogram: ${indicators.macd.histogram.toFixed(2)}`)
       }
       if (indicators.bollingerBands) {
-        console.log(
-          `   BB Upper: $${indicators.bollingerBands.upper.toFixed(2)}`
-        )
-        console.log(
-          `   BB Middle: $${indicators.bollingerBands.middle.toFixed(2)}`
-        )
-        console.log(
-          `   BB Lower: $${indicators.bollingerBands.lower.toFixed(2)}`
-        )
+        console.log(`   BB Upper: $${indicators.bollingerBands.upper.toFixed(2)}`)
+        console.log(`   BB Middle: $${indicators.bollingerBands.middle.toFixed(2)}`)
+        console.log(`   BB Lower: $${indicators.bollingerBands.lower.toFixed(2)}`)
       }
 
       // 3. Price action analysis
@@ -79,22 +73,14 @@ async function testTechnicalAnalysis() {
 
       console.log('\n💡 Trading Signal:')
       if (fullAnalysis.priceAction.recommendation === 'buy') {
-        console.log(
-          `   ✅ BUY signal with ${fullAnalysis.priceAction.confidence}% confidence`
-        )
+        console.log(`   ✅ BUY signal with ${fullAnalysis.priceAction.confidence}% confidence`)
         console.log(`   Entry: Current price $${fullAnalysis.currentPrice.toFixed(2)}`)
         console.log(`   Stop Loss: $${fullAnalysis.priceAction.support?.toFixed(2) || 'N/A'}`)
-        console.log(
-          `   Take Profit: $${fullAnalysis.priceAction.resistance?.toFixed(2) || 'N/A'}`
-        )
+        console.log(`   Take Profit: $${fullAnalysis.priceAction.resistance?.toFixed(2) || 'N/A'}`)
       } else if (fullAnalysis.priceAction.recommendation === 'sell') {
-        console.log(
-          `   ❌ SELL signal with ${fullAnalysis.priceAction.confidence}% confidence`
-        )
+        console.log(`   ❌ SELL signal with ${fullAnalysis.priceAction.confidence}% confidence`)
         console.log(`   Entry: Current price $${fullAnalysis.currentPrice.toFixed(2)}`)
-        console.log(
-          `   Stop Loss: $${fullAnalysis.priceAction.resistance?.toFixed(2) || 'N/A'}`
-        )
+        console.log(`   Stop Loss: $${fullAnalysis.priceAction.resistance?.toFixed(2) || 'N/A'}`)
         console.log(`   Take Profit: $${fullAnalysis.priceAction.support?.toFixed(2) || 'N/A'}`)
       } else {
         console.log(

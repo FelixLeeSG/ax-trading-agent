@@ -453,16 +453,12 @@ export class TradingBot extends EventEmitter {
   }
 
   private checkExpiredStrategies() {
-    const activeStrategies = Array.from(this.strategies.values()).filter(
-      s => s.status === 'active'
-    )
+    const activeStrategies = Array.from(this.strategies.values()).filter(s => s.status === 'active')
     this.positionMonitor.checkExpiredStrategies(activeStrategies)
   }
 
   private async updatePnl() {
-    const activeStrategies = Array.from(this.strategies.values()).filter(
-      s => s.status === 'active'
-    )
+    const activeStrategies = Array.from(this.strategies.values()).filter(s => s.status === 'active')
 
     for (const strategy of activeStrategies) {
       try {

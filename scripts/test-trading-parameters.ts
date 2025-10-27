@@ -60,7 +60,7 @@ async function testTradingParameters() {
 }
 
 function waitForProcessing(): Promise<void> {
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     const checkInterval = setInterval(() => {
       const status = persistentAgent.getQueueStatus()
       if (!status.isProcessing && status.queueLength === 0) {
@@ -78,20 +78,22 @@ function waitForProcessing(): Promise<void> {
 }
 
 // 监听事件
-persistentAgent.on('message', (message) => {
+persistentAgent.on('message', message => {
   if (message.role === 'assistant') {
-    console.log(`\n🤖 Agent: ${message.content.substring(0, 500)}${message.content.length > 500 ? '...' : ''}\n`)
+    console.log(
+      `\n🤖 Agent: ${message.content.substring(0, 500)}${message.content.length > 500 ? '...' : ''}\n`
+    )
   }
 })
 
-persistentAgent.on('tool-call', (data) => {
+persistentAgent.on('tool-call', data => {
   console.log(`🔧 Tool: ${data.toolCall.toolId}`)
   if (data.toolCall.metadata?.summary) {
     console.log(`   ${data.toolCall.metadata.summary}`)
   }
 })
 
-persistentAgent.on('error', (error) => {
+persistentAgent.on('error', error => {
   console.error('❌ Error:', error)
 })
 

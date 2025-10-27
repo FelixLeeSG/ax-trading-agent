@@ -95,10 +95,10 @@ export class CoinGeckoProvider {
         params['x_cg_demo_api_key'] = this.apiKey
       }
 
-      const response = await axios.get<{ data: GlobalMarketData }>(
-        `${this.baseUrl}/global`,
-        { params, timeout: 10000 }
-      )
+      const response = await axios.get<{ data: GlobalMarketData }>(`${this.baseUrl}/global`, {
+        params,
+        timeout: 10000,
+      })
 
       console.log('[CoinGecko] Fetched global market data')
       return response.data.data

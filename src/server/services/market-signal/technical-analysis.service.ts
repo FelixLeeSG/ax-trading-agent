@@ -161,10 +161,7 @@ export class TechnicalAnalysisService {
       if (indicators.macd.histogram > 0 && indicators.macd.MACD > indicators.macd.signal) {
         bullishSignals += 1
         reasons.push('MACD 金叉，买入信号')
-      } else if (
-        indicators.macd.histogram < 0 &&
-        indicators.macd.MACD < indicators.macd.signal
-      ) {
+      } else if (indicators.macd.histogram < 0 && indicators.macd.MACD < indicators.macd.signal) {
         bearishSignals += 1
         reasons.push('MACD 死叉，卖出信号')
       }
@@ -244,7 +241,7 @@ export class TechnicalAnalysisService {
     const currentPrice = ohlcData[ohlcData.length - 1].close
     const price24hAgo = ohlcData.length >= 24 ? ohlcData[ohlcData.length - 24].close : currentPrice
     const priceChange24h = currentPrice - price24hAgo
-    const priceChangePercent24h = ((priceChange24h / price24hAgo) * 100)
+    const priceChangePercent24h = (priceChange24h / price24hAgo) * 100
 
     const indicators = this.calculateIndicators(ohlcData)
     const priceAction = this.analyzePriceAction(ohlcData, indicators)

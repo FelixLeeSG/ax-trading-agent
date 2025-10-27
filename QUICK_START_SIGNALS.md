@@ -33,6 +33,7 @@ npm run dev
 ### 方式 2：数据库查询
 
 **查看最新信号：**
+
 ```bash
 sqlite3 local.db "SELECT
   symbol,
@@ -45,6 +46,7 @@ LIMIT 10"
 ```
 
 **查看未处理的信号：**
+
 ```bash
 sqlite3 local.db "SELECT
   symbol,
@@ -57,6 +59,7 @@ ORDER BY created_at DESC"
 ```
 
 **查看市场快照：**
+
 ```bash
 sqlite3 local.db "SELECT
   symbol,
@@ -76,7 +79,7 @@ LIMIT 10"
 ```typescript
 // 获取最新信号
 const signals = await trpc.marketSignal.getLatestSignals.query({
-  limit: 10
+  limit: 10,
 })
 
 // 获取未处理的信号
@@ -84,7 +87,7 @@ const unprocessed = await trpc.marketSignal.getUnprocessedSignals.query()
 
 // 获取当前市场快照
 const snapshots = await trpc.marketSignal.getLatestSnapshots.query({
-  symbols: ['BTC', 'ETH', 'SOL']
+  symbols: ['BTC', 'ETH', 'SOL'],
 })
 
 // 手动触发扫描
@@ -113,7 +116,9 @@ async function viewSignals() {
   const snapshots = await SnapshotRepository.findLatestSnapshots(['BTC', 'ETH', 'SOL'])
   console.log('📊 当前价格：')
   snapshots.forEach(s => {
-    console.log(`${s.symbol}: $${s.price.toFixed(2)} (24h: ${s.price_change_percentage_24h.toFixed(2)}%)`)
+    console.log(
+      `${s.symbol}: $${s.price.toFixed(2)} (24h: ${s.price_change_percentage_24h.toFixed(2)}%)`
+    )
   })
 }
 
@@ -121,6 +126,7 @@ viewSignals()
 ```
 
 运行：
+
 ```bash
 npx tsx scripts/view-signals.ts
 ```
@@ -128,21 +134,27 @@ npx tsx scripts/view-signals.ts
 ## 3️⃣ 信号类型说明
 
 ### 🔥 价格突破信号
+
 ```
 📊 [Signal] ETH buy - 24h涨幅 7.35%，当前价格 $4235.65
 ```
+
 **触发条件：** 24h 涨跌幅 > 5% 或 1h 涨跌幅 > 2%
 
 ### 😱 极端情绪信号
+
 ```
 📊 [Signal] BTC buy - 极度恐慌指数 24，BTC 占比 58.5%，市场避险情绪浓厚，可能是抄底机会
 ```
+
 **触发条件：** Fear & Greed 指数 < 25 或 > 75
 
 ### 📈 市场结构信号
+
 ```
 📊 [Signal] MARKET watch - BTC 占比 48.5%，总市值24h增长 3.2%，资金流向山寨币
 ```
+
 **触发条件：** BTC 占比变化显著
 
 ## 4️⃣ 调整扫描频率
@@ -174,16 +186,19 @@ SIGNAL_MONITORED_SYMBOLS=bitcoin,ethereum,solana,cardano,polkadot,avalanche-2
 ## 6️⃣ 手动触发扫描
 
 ### 方法 1：通过脚本
+
 ```bash
 npx tsx scripts/test-signal-scan.ts
 ```
 
 ### 方法 2：通过 tRPC
+
 ```typescript
 await trpc.marketSignal.triggerScan.mutate()
 ```
 
 ### 方法 3：通过控制台
+
 在你的应用中添加一个按钮调用 tRPC API
 
 ## 7️⃣ 集成到 Agent
@@ -196,7 +211,7 @@ import { getScheduler } from './services/market-signal/scheduler.service'
 const scheduler = getScheduler()
 
 // 监听信号
-scheduler.on('signal:detected', async (signal) => {
+scheduler.on('signal:detected', async signal => {
   console.log(`🤖 Agent 收到信号: ${signal.symbol} ${signal.action}`)
 
   // 让 Agent 分析这个信号

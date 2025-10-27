@@ -36,10 +36,12 @@ Agent 经常自我中断，例如用户问一句话"开单"，Agent 会回复"�
 #### 详细的 5 步骤决策流程：
 
 **【步骤 1】** 确认收到信号并开始分析
+
 - 向用户说明收到什么信号
 - 不要只说计划，立即执行！
 
 **【步骤 2】** 收集市场数据（必须调用所有工具）
+
 - 调用 analyze_technicals(symbol)
 - 调用 get_current_prices()
 - 调用 get_real_positions()
@@ -47,15 +49,18 @@ Agent 经常自我中断，例如用户问一句话"开单"，Agent 会回复"�
 - 每个工具调用后都要报告结果
 
 **【步骤 3】** 分析数据并评估条件
+
 - 逐一检查每个条件并报告结果
 - 明确说明每个条件是否满足
 
 **【步骤 4】** 做出明确决策
+
 - 如果条件满足：执行交易
 - 如果条件不满足：拒绝信号
 - 必须调用 mark_signal_processed
 
 **【步骤 5】** 提供完整总结（必须！）
+
 - 总结所有步骤的结果
 - 说明最终决策和理由
 - 结束语："✅ 工作流完成"
@@ -67,6 +72,7 @@ Agent 经常自我中断，例如用户问一句话"开单"，Agent 会回复"�
 **文件：** [src/server/services/persistent-agent-service.ts](src/server/services/persistent-agent-service.ts)
 
 新增事件：
+
 - `processing-start` - Agent 开始处理消息
 - `step-progress` - Agent 执行每个步骤的进度
 
@@ -90,6 +96,7 @@ this.emit('step-progress', {
 **文件：** [src/server/routers/persistent-agent.ts](src/server/routers/persistent-agent.ts)
 
 添加新事件到 subscription：
+
 - 注册 `processing-start` 和 `step-progress` 事件处理器
 - 序列化并推送到前端
 
@@ -98,6 +105,7 @@ this.emit('step-progress', {
 **文件：** [src/hooks/useAgentMessages.tsx](src/hooks/useAgentMessages.tsx)
 
 新增状态：
+
 ```typescript
 const [processingState, setProcessingState] = useState<{
   isProcessing: boolean
@@ -111,6 +119,7 @@ const [processingState, setProcessingState] = useState<{
 ```
 
 新增处理函数：
+
 - `handleProcessingStart` - 开始处理时设置状态
 - `handleStepProgress` - 更新步骤计数
 - `handleComplete` - 完成时清理状态
@@ -118,6 +127,7 @@ const [processingState, setProcessingState] = useState<{
 **文件：** [src/hooks/useAgentSubscription.tsx](src/hooks/useAgentSubscription.tsx)
 
 添加事件处理：
+
 ```typescript
 case 'processing-start':
   handlersRef.current.onProcessingStart?.(...)
@@ -130,34 +140,41 @@ case 'step-progress':
 **文件：** [src/app/persistent-agent/page.tsx](src/app/persistent-agent/page.tsx)
 
 UI 显示进度：
+
 ```tsx
-{processingState.isProcessing && (
-  <VercelStatusBadge
-    label="工作流步骤"
-    value={`${processingState.stepCount}/5`}
-    variant="success"
-    isAnimated={true}
-  />
-)}
+{
+  processingState.isProcessing && (
+    <VercelStatusBadge
+      label="工作流步骤"
+      value={`${processingState.stepCount}/5`}
+      variant="success"
+      isAnimated={true}
+    />
+  )
+}
 ```
 
 ## 效果
 
 ### 1. Agent 连续性保证
+
 - ✅ Agent 不会在步骤 1 或 2 就停止
 - ✅ 强制执行完整的 5 步骤工作流
 - ✅ 每个步骤都有明确的输出要求
 
 ### 2. 用户可见性
+
 - ✅ 实时显示 Agent 处理进度（步骤 X/5）
 - ✅ 每个步骤的结果都会反馈到 UI
 - ✅ 用户可以看到工具调用和分析过程
 
 ### 3. 两种触发模式
+
 - 📊 **市场信号触发**：自动执行完整分析并决策
 - 💬 **用户互动触发**：回答问题并提供建议
 
 ### 4. 不等待交易确认
+
 - Agent 完成工作流后立即给出总结
 - 不等待交易执行结果
 - 下一次触发时会检查之前的交易状态

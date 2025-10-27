@@ -267,7 +267,7 @@ npx tsx scripts/view-signals.ts
 ```typescript
 const signals = await trpc.marketSignal.getSignals.query({ limit: 10 })
 const prices = await trpc.marketSignal.getCurrentPrices.query({
-  symbols: ['BTC', 'ETH', 'SOL']
+  symbols: ['BTC', 'ETH', 'SOL'],
 })
 ```
 

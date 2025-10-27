@@ -12,7 +12,7 @@
 
 ```yaml
 packages:
-  - "."
+  - '.'
 
 onlyBuiltDependencies:
   - sharp
@@ -50,6 +50,7 @@ onlyBuiltDependencies:
 **问题**：在 `src/server/mastra/tools/trading-parameters.tools.ts` 中，TypeScript 无法正确推断解构参数的类型。
 
 **修复**：
+
 - 第一个工具：明确解构参数并添加类型断言
 - 第二个工具：重命名参数并添加类型断言
 

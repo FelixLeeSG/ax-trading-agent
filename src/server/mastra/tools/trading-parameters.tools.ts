@@ -105,16 +105,8 @@ export const updateTradingParametersTool = createTool({
     '更新交易参数配置。用户可以通过对话调整风险阈值、交易金额、止盈止损等参数。更新后参数立即生效。',
   inputSchema: z.object({
     // 信号过滤条件
-    minSignalConfidence: z
-      .number()
-      .min(0)
-      .max(100)
-      .optional()
-      .describe('最低信号置信度 (0-100)'),
-    minSignalStrength: z
-      .enum(['low', 'medium', 'high'])
-      .optional()
-      .describe('最低信号强度'),
+    minSignalConfidence: z.number().min(0).max(100).optional().describe('最低信号置信度 (0-100)'),
+    minSignalStrength: z.enum(['low', 'medium', 'high']).optional().describe('最低信号强度'),
 
     // 技术指标阈值
     rsiOverbought: z.number().min(50).max(100).optional().describe('RSI 超买阈值'),

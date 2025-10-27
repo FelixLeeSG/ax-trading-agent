@@ -37,11 +37,11 @@ async function testRealtimeMonitoring() {
     console.log('⚠️  WebSocket 已断开')
   })
 
-  monitor.on('error', (error) => {
+  monitor.on('error', error => {
     console.error('❌ WebSocket 错误:', error)
   })
 
-  monitor.on('position:update', (position) => {
+  monitor.on('position:update', position => {
     console.log('\n📊 仓位更新:')
     console.log(`   币种: ${position.symbol}`)
     console.log(`   大小: ${position.size}`)
@@ -54,13 +54,13 @@ async function testRealtimeMonitoring() {
     }
   })
 
-  monitor.on('position:alert', (alert) => {
+  monitor.on('position:alert', alert => {
     console.log(`\n⚠️  仓位警告 [${alert.type}]:`)
     console.log(`   币种: ${alert.symbol}`)
     console.log(`   消息: ${alert.message}`)
   })
 
-  monitor.on('price:update', (price) => {
+  monitor.on('price:update', price => {
     console.log(`💰 价格更新: ${price.symbol} = $${price.price.toFixed(2)}`)
   })
 
@@ -97,8 +97,10 @@ async function testRealtimeMonitoring() {
         console.log('\n   当前仓位:')
         for (const pos of stats.positions) {
           const pnlPercent = (pos.unrealizedPnl / pos.marginUsed) * 100
-          console.log(`   - ${pos.symbol}: ${pos.size > 0 ? '做多' : '做空'} ${Math.abs(pos.size)}, ` +
-            `PnL: ${pnlPercent > 0 ? '+' : ''}${pnlPercent.toFixed(2)}%`)
+          console.log(
+            `   - ${pos.symbol}: ${pos.size > 0 ? '做多' : '做空'} ${Math.abs(pos.size)}, ` +
+              `PnL: ${pnlPercent > 0 ? '+' : ''}${pnlPercent.toFixed(2)}%`
+          )
         }
       }
 

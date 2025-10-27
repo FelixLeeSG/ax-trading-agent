@@ -7,6 +7,7 @@
 **问题**：【自动市场更新】消息中缺乏市场信号和操作建议
 
 **解决方案**：
+
 - 新增 `getMarketSignalsSummary()` 方法，实时扫描市场信号
 - 在自动更新消息中包含：
   - 📊 当前市场行情（BTC, ETH, SOL）
@@ -17,6 +18,7 @@
 **文件位置**：[persistent-agent-service.ts:1110-1257](src/server/services/persistent-agent-service.ts#L1110-L1257)
 
 **示例输出**：
+
 ```
 【自动市场更新】
 
@@ -45,11 +47,13 @@
 **问题**：历史消息中，有些【自动市场更新】显示为用户消息样式（右对齐），而不是系统消息样式（居中）
 
 **根本原因**：
+
 - 从数据库加载消息时，虽然消息的 `metadata.source` 标记为 `'system'`
 - 但消息的 `role` 字段仍然是 `'user'`
 - 前端组件根据 `role` 字段渲染样式
 
 **解决方案**：
+
 - 在 `loadHistoryFromStorage()` 方法中，检查 `metadata.source`
 - 如果 source 为 `'system'` 或 `'trading-bot'`，则将 role 修正为 `'system'`
 - 确保历史消息和新消息的样式一致
@@ -57,6 +61,7 @@
 **文件位置**：[persistent-agent-service.ts:122-161](src/server/services/persistent-agent-service.ts#L122-L161)
 
 **代码关键逻辑**：
+
 ```typescript
 // 根据 metadata 判断消息来源，正确设置 role
 let messageRole: 'user' | 'assistant' | 'system' = msg.role

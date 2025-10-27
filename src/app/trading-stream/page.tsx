@@ -191,7 +191,10 @@ function TradingStreamPageContent() {
               </p>
               {sessionId && (
                 <p className="mt-1 text-xs text-gray-500">
-                  会话 ID: <code className="rounded bg-white px-1.5 py-0.5">{sessionId.substring(0, 8)}...</code>
+                  会话 ID:{' '}
+                  <code className="rounded bg-white px-1.5 py-0.5">
+                    {sessionId.substring(0, 8)}...
+                  </code>
                 </p>
               )}
             </div>
@@ -236,13 +239,15 @@ function TradingStreamPageContent() {
 
 export default function TradingStreamPage() {
   return (
-    <Suspense fallback={
-      <div className="flex h-screen items-center justify-center bg-gray-50">
-        <div className="text-center">
-          <p className="text-gray-500">加载中...</p>
+    <Suspense
+      fallback={
+        <div className="flex h-screen items-center justify-center bg-gray-50">
+          <div className="text-center">
+            <p className="text-gray-500">加载中...</p>
+          </div>
         </div>
-      </div>
-    }>
+      }
+    >
       <TradingStreamPageContent />
     </Suspense>
   )

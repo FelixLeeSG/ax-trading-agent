@@ -13,30 +13,30 @@
 ```typescript
 const tradingParametersSchema = z.object({
   // 信号过滤条件
-  minSignalConfidence: z.number().min(0).max(100),  // 最低信号置信度 (%)
-  minSignalStrength: z.enum(['low', 'medium', 'high']),  // 最低信号强度
+  minSignalConfidence: z.number().min(0).max(100), // 最低信号置信度 (%)
+  minSignalStrength: z.enum(['low', 'medium', 'high']), // 最低信号强度
 
   // 技术指标阈值
-  rsiOverbought: z.number().min(50).max(100),  // RSI 超买阈值
-  rsiOversold: z.number().min(0).max(50),  // RSI 超卖阈值
+  rsiOverbought: z.number().min(50).max(100), // RSI 超买阈值
+  rsiOversold: z.number().min(0).max(50), // RSI 超卖阈值
 
   // 仓位和风险管理
-  minTradeSize: z.number().min(1),  // 最小交易金额 (USDT)
-  maxTradeSize: z.number().min(1),  // 最大交易金额 (USDT)
-  maxPortfolioExposure: z.number().min(100),  // 最大投资组合敞口 (USDT)
-  maxPositionsPerSymbol: z.number().min(1),  // 单个币种最大持仓数
+  minTradeSize: z.number().min(1), // 最小交易金额 (USDT)
+  maxTradeSize: z.number().min(1), // 最大交易金额 (USDT)
+  maxPortfolioExposure: z.number().min(100), // 最大投资组合敞口 (USDT)
+  maxPositionsPerSymbol: z.number().min(1), // 单个币种最大持仓数
 
   // 止盈止损
-  defaultStopLossPercent: z.number().min(0).max(50),  // 默认止损百分比 (%)
-  defaultTakeProfitPercent: z.number().min(0).max(100),  // 默认止盈百分比 (%)
+  defaultStopLossPercent: z.number().min(0).max(50), // 默认止损百分比 (%)
+  defaultTakeProfitPercent: z.number().min(0).max(100), // 默认止盈百分比 (%)
 
   // 其他风控
-  maxDailyTrades: z.number().min(1),  // 每日最大交易次数
-  maxDailyLoss: z.number().min(0),  // 每日最大亏损限额 (USDT)
+  maxDailyTrades: z.number().min(1), // 每日最大交易次数
+  maxDailyLoss: z.number().min(0), // 每日最大亏损限额 (USDT)
 
   // 元数据
-  lastModified: z.string(),  // 最后修改时间
-  modifiedBy: z.enum(['system', 'user', 'agent']),  // 修改来源
+  lastModified: z.string(), // 最后修改时间
+  modifiedBy: z.enum(['system', 'user', 'agent']), // 修改来源
 })
 ```
 
@@ -66,15 +66,19 @@ tradingParameters: {
 创建了两个工具在 [src/server/mastra/tools/trading-parameters.tools.ts](src/server/mastra/tools/trading-parameters.tools.ts)：
 
 #### `get_trading_parameters`
+
 查看当前的交易参数配置
 
 参数：
+
 - `category`: 可选，筛选类别（'all', 'signal', 'risk', 'stop_loss'）
 
 #### `update_trading_parameters`
+
 更新交易参数配置
 
 所有参数都是可选的，只更新提供的字段：
+
 - `minSignalConfidence` - 最低信号置信度
 - `minSignalStrength` - 最低信号强度
 - `rsiOverbought` / `rsiOversold` - RSI 阈值
@@ -92,6 +96,7 @@ tradingParameters: {
 在 [trading.agent.ts](src/server/mastra/agents/trading.agent.ts) 中，将硬编码的值改为引用 Working Memory：
 
 **之前（硬编码）：**
+
 ```
 - Technical confidence >= 70%
 - Signal strength: 'high' or 'medium'
@@ -100,6 +105,7 @@ tradingParameters: {
 ```
 
 **现在（动态配置）：**
+
 ```
 - Technical confidence >= tradingParameters.minSignalConfidence%
 - Signal strength >= tradingParameters.minSignalStrength

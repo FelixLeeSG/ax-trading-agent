@@ -20,7 +20,8 @@ async function viewSignals() {
     for (const s of snapshots) {
       const changeIcon = s.price_change_percentage_24h > 0 ? '📈' : '📉'
       const changeColor = s.price_change_percentage_24h > 0 ? '+' : ''
-      console.log(`
+      console.log(
+        `
 ${changeIcon} ${s.symbol}:
    价格: $${s.price.toFixed(2)}
    24h: ${changeColor}${s.price_change_percentage_24h.toFixed(2)}%
@@ -31,7 +32,8 @@ ${changeIcon} ${s.symbol}:
    ${s.fear_greed_index ? `😱 Fear & Greed: ${s.fear_greed_index}` : ''}
    ${s.btc_dominance ? `💎 BTC占比: ${s.btc_dominance.toFixed(2)}%` : ''}
    更新时间: ${s.created_at.toLocaleString()}
-      `.trim())
+      `.trim()
+      )
     }
   }
 
@@ -46,14 +48,17 @@ ${changeIcon} ${s.symbol}:
   } else {
     for (const signal of unprocessed) {
       const actionIcon = signal.action === 'buy' ? '🟢' : signal.action === 'sell' ? '🔴' : '⚪️'
-      const strengthIcon = signal.strength === 'high' ? '🔥' : signal.strength === 'medium' ? '⚡️' : '💡'
-      console.log(`
+      const strengthIcon =
+        signal.strength === 'high' ? '🔥' : signal.strength === 'medium' ? '⚡️' : '💡'
+      console.log(
+        `
 ${actionIcon} [${signal.type.toUpperCase()}] ${signal.symbol} - ${signal.action.toUpperCase()} ${strengthIcon}
    ${signal.reason}
    评分: ${signal.score.toFixed(1)} | 强度: ${signal.strength}
    时间: ${signal.created_at.toLocaleString()}
    ${signal.expires_at ? `过期: ${signal.expires_at.toLocaleString()}` : ''}
-      `.trim())
+      `.trim()
+      )
     }
   }
 
@@ -68,7 +73,9 @@ ${actionIcon} [${signal.type.toUpperCase()}] ${signal.symbol} - ${signal.action.
   } else {
     for (const signal of allSignals) {
       const actionIcon = signal.action === 'buy' ? '🟢' : signal.action === 'sell' ? '🔴' : '⚪️'
-      console.log(`${actionIcon} ${signal.symbol} ${signal.action} - ${signal.reason} (${signal.created_at.toLocaleString()})`)
+      console.log(
+        `${actionIcon} ${signal.symbol} ${signal.action} - ${signal.reason} (${signal.created_at.toLocaleString()})`
+      )
     }
   }
 
@@ -81,13 +88,15 @@ ${actionIcon} [${signal.type.toUpperCase()}] ${signal.symbol} - ${signal.action.
   const sellSignals = allRecentSignals.filter(s => s.action === 'sell').length
   const highStrength = allRecentSignals.filter(s => s.strength === 'high').length
 
-  console.log(`
+  console.log(
+    `
 总信号数: ${allRecentSignals.length}
 未处理: ${unprocessed.length}
 买入信号: ${buySignals}
 卖出信号: ${sellSignals}
 高强度信号: ${highStrength}
-  `.trim())
+  `.trim()
+  )
 
   console.log('\n' + '='.repeat(80))
   console.log('\n💡 提示：')

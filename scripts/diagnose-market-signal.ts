@@ -53,7 +53,11 @@ async function diagnose() {
     }
 
     if (integrationConfig.minScore >= 60) {
-      console.log('⚠️  注意：最低评分设置为', integrationConfig.minScore, '，评分低于此值的信号不会推送\n')
+      console.log(
+        '⚠️  注意：最低评分设置为',
+        integrationConfig.minScore,
+        '，评分低于此值的信号不会推送\n'
+      )
     }
 
     if (integrationConfig.pushCooldown >= 60) {
@@ -83,7 +87,9 @@ async function diagnose() {
         console.log('\n最近的信号：')
         for (const signal of recentSignals.slice(0, 5)) {
           const isProcessed = signal.processed_action ? '✓' : '✗'
-          console.log(`  ${isProcessed} [${signal.created_at.toISOString()}] ${signal.symbol} ${signal.action} - 强度: ${signal.strength}, 评分: ${signal.score}`)
+          console.log(
+            `  ${isProcessed} [${signal.created_at.toISOString()}] ${signal.symbol} ${signal.action} - 强度: ${signal.strength}, 评分: ${signal.score}`
+          )
         }
 
         // 检查是否有未处理的高强度信号
@@ -109,7 +115,8 @@ async function diagnose() {
     const envVars = {
       COINGECKO_API_KEY: process.env.COINGECKO_API_KEY ? '✓ 已设置' : '✗ 未设置',
       SIGNAL_SCAN_CRON: process.env.SIGNAL_SCAN_CRON || '默认: * * * * * (每分钟)',
-      SIGNAL_MONITORED_SYMBOLS: process.env.SIGNAL_MONITORED_SYMBOLS || '默认: bitcoin,ethereum,solana',
+      SIGNAL_MONITORED_SYMBOLS:
+        process.env.SIGNAL_MONITORED_SYMBOLS || '默认: bitcoin,ethereum,solana',
       SIGNAL_PUSH_ENABLED: process.env.SIGNAL_PUSH_ENABLED !== 'false' ? '✓ 启用' : '✗ 禁用',
       SIGNAL_MIN_STRENGTH: process.env.SIGNAL_MIN_STRENGTH || '默认: high',
       SIGNAL_MIN_SCORE: process.env.SIGNAL_MIN_SCORE || '默认: 60',
@@ -204,7 +211,6 @@ async function diagnose() {
 
     console.log('\n─────────────────────────────────────')
     console.log('🔍 诊断完成！')
-
   } catch (error) {
     console.error('❌ 诊断过程中发生错误:', error)
   }

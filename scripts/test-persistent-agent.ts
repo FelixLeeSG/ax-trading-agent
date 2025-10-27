@@ -8,15 +8,15 @@ async function testPersistentAgent() {
   console.log('🧪 开始测试持久化 Agent...\n')
 
   // 监听所有事件
-  persistentAgent.on('message-enqueued', (data) => {
+  persistentAgent.on('message-enqueued', data => {
     console.log('📥 Message enqueued:', data)
   })
 
-  persistentAgent.on('processing-start', (data) => {
+  persistentAgent.on('processing-start', data => {
     console.log('🚀 Processing start:', data)
   })
 
-  persistentAgent.on('message', (message) => {
+  persistentAgent.on('message', message => {
     console.log('📨 Message:', {
       id: message.id,
       role: message.role,
@@ -24,11 +24,11 @@ async function testPersistentAgent() {
     })
   })
 
-  persistentAgent.on('chunk', (data) => {
+  persistentAgent.on('chunk', data => {
     console.log('📝 Chunk:', data.chunk.substring(0, 50))
   })
 
-  persistentAgent.on('tool-call', (data) => {
+  persistentAgent.on('tool-call', data => {
     console.log('🔧 Tool call:', {
       messageId: data.messageId,
       toolId: data.toolCall.toolId,
@@ -36,7 +36,7 @@ async function testPersistentAgent() {
     })
   })
 
-  persistentAgent.on('complete', (data) => {
+  persistentAgent.on('complete', data => {
     console.log('✅ Complete:', {
       messageId: data.messageId,
       content: data.response.content.substring(0, 100) + '...',
@@ -44,7 +44,7 @@ async function testPersistentAgent() {
     })
   })
 
-  persistentAgent.on('error', (error) => {
+  persistentAgent.on('error', error => {
     console.error('❌ Error:', error)
   })
 
@@ -69,13 +69,13 @@ async function testPersistentAgent() {
 }
 
 // 处理未捕获的错误
-process.on('unhandledRejection', (error) => {
+process.on('unhandledRejection', error => {
   console.error('❌ Unhandled rejection:', error)
   process.exit(1)
 })
 
 // 运行测试
-testPersistentAgent().catch((error) => {
+testPersistentAgent().catch(error => {
   console.error('❌ 测试失败:', error)
   process.exit(1)
 })

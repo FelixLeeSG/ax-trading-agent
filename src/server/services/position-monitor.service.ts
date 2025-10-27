@@ -118,7 +118,10 @@ export class PositionMonitorService extends EventEmitter {
    * 检查止盈止损触发条件（简化版）
    * 在实际使用中，应该由交易所的触发单自动执行
    */
-  checkTriggerConditions(strategy: Strategy, currentPrice: number): {
+  checkTriggerConditions(
+    strategy: Strategy,
+    currentPrice: number
+  ): {
     shouldTakeProfit: boolean
     shouldStopLoss: boolean
   } {

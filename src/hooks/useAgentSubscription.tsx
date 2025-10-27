@@ -49,25 +49,33 @@ export function useAgentSubscription(handlers: AgentEventHandlers) {
         case 'heartbeat':
           break
         case 'message-enqueued':
-          handlersRef.current.onMessageEnqueued(event.data as {
-            id: string
-            content: string
-            source: 'user' | 'system' | 'trading-bot'
-            metadata?: Record<string, unknown>
-            timestamp: Date
-          })
+          handlersRef.current.onMessageEnqueued(
+            event.data as {
+              id: string
+              content: string
+              source: 'user' | 'system' | 'trading-bot'
+              metadata?: Record<string, unknown>
+              timestamp: Date
+            }
+          )
           break
         case 'processing-start':
-          handlersRef.current.onProcessingStart?.(event.data as { messageId: string; userMessageId: string })
+          handlersRef.current.onProcessingStart?.(
+            event.data as { messageId: string; userMessageId: string }
+          )
           break
         case 'step-progress':
-          handlersRef.current.onStepProgress?.(event.data as { messageId: string; stepNumber: number; stepType: string })
+          handlersRef.current.onStepProgress?.(
+            event.data as { messageId: string; stepNumber: number; stepType: string }
+          )
           break
         case 'message':
           handlersRef.current.onMessage(event.data as ChatMessage)
           break
         case 'chunk':
-          handlersRef.current.onChunk(event.data as { messageId: string; chunk: string; timestamp: Date })
+          handlersRef.current.onChunk(
+            event.data as { messageId: string; chunk: string; timestamp: Date }
+          )
           break
         case 'tool-call':
           handlersRef.current.onToolCall(event.data as { messageId: string; toolCall: any })

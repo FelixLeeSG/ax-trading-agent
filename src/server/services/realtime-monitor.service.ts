@@ -77,7 +77,9 @@ export class RealtimeMonitorService extends EventEmitter {
         })
       }, this.config.pollInterval)
 
-      console.log(`✅ [RealtimeMonitor] Monitoring started (polling every ${this.config.pollInterval}ms)`)
+      console.log(
+        `✅ [RealtimeMonitor] Monitoring started (polling every ${this.config.pollInterval}ms)`
+      )
       this.emit('started')
     } catch (error) {
       this.isRunning = false
@@ -92,10 +94,7 @@ export class RealtimeMonitorService extends EventEmitter {
   private async poll(): Promise<void> {
     try {
       // 并行获取仓位和价格数据
-      await Promise.all([
-        this.pollPositions(),
-        this.pollPrices(['BTC', 'ETH', 'SOL'])
-      ])
+      await Promise.all([this.pollPositions(), this.pollPrices(['BTC', 'ETH', 'SOL'])])
     } catch (error) {
       console.error('[RealtimeMonitor] Poll failed:', error)
     }
@@ -143,9 +142,10 @@ export class RealtimeMonitorService extends EventEmitter {
           size: parseFloat(pos.szi),
           entryPrice: parseFloat(pos.entryPx),
           unrealizedPnl: parseFloat(pos.unrealizedPnl),
-          leverage: typeof pos.leverage.value === 'number'
-            ? pos.leverage.value
-            : parseFloat(String(pos.leverage.value)),
+          leverage:
+            typeof pos.leverage.value === 'number'
+              ? pos.leverage.value
+              : parseFloat(String(pos.leverage.value)),
           marginUsed: parseFloat(pos.marginUsed),
           liquidationPrice: pos.liquidationPx ? parseFloat(pos.liquidationPx) : null,
           timestamp: new Date(),
@@ -202,10 +202,7 @@ export class RealtimeMonitorService extends EventEmitter {
   /**
    * 检查仓位是否变化
    */
-  private hasPositionChanged(
-    last: PositionUpdate | undefined,
-    current: PositionUpdate
-  ): boolean {
+  private hasPositionChanged(last: PositionUpdate | undefined, current: PositionUpdate): boolean {
     if (!last) return true
 
     return (
@@ -249,7 +246,7 @@ export class RealtimeMonitorService extends EventEmitter {
       const currentPrice = this.latestPrices.get(position.symbol)?.price
       if (currentPrice) {
         const distanceToLiquidation =
-          Math.abs(currentPrice - position.liquidationPrice) / currentPrice * 100
+          (Math.abs(currentPrice - position.liquidationPrice) / currentPrice) * 100
 
         if (distanceToLiquidation < 10) {
           this.emit('position:alert', {

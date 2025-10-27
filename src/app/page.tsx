@@ -53,7 +53,7 @@ export default function Home() {
         <div className="mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-2">
           {pages.map(page => (
             <Link key={page.href} href={page.href}>
-              <div className="group relative overflow-hidden rounded-2xl bg-white p-8 shadow-lg transition-all hover:shadow-2xl hover:-translate-y-1">
+              <div className="group relative overflow-hidden rounded-2xl bg-white p-8 shadow-lg transition-all hover:-translate-y-1 hover:shadow-2xl">
                 {/* Gradient Background */}
                 <div
                   className={`absolute inset-0 bg-gradient-to-br ${page.color} opacity-0 transition-opacity group-hover:opacity-10`}
@@ -109,9 +109,7 @@ export default function Home() {
                 <span className="text-3xl">🧠</span>
               </div>
               <h3 className="mb-2 text-xl font-semibold text-slate-900">AI 驱动</h3>
-              <p className="text-slate-600">
-                基于先进的大语言模型，提供智能交易决策和分析
-              </p>
+              <p className="text-slate-600">基于先进的大语言模型，提供智能交易决策和分析</p>
             </div>
 
             <div className="text-center">
@@ -119,9 +117,7 @@ export default function Home() {
                 <span className="text-3xl">🔄</span>
               </div>
               <h3 className="mb-2 text-xl font-semibold text-slate-900">实时监控</h3>
-              <p className="text-slate-600">
-                自动监控交易状态，实时推送更新和分析建议
-              </p>
+              <p className="text-slate-600">自动监控交易状态，实时推送更新和分析建议</p>
             </div>
 
             <div className="text-center">
@@ -129,9 +125,7 @@ export default function Home() {
                 <span className="text-3xl">💾</span>
               </div>
               <h3 className="mb-2 text-xl font-semibold text-slate-900">长期记忆</h3>
-              <p className="text-slate-600">
-                持久化对话历史，提供连贯的交易体验
-              </p>
+              <p className="text-slate-600">持久化对话历史，提供连贯的交易体验</p>
             </div>
           </div>
         </div>

@@ -24,7 +24,10 @@ const openPositionTool = createTool({
     side: z.enum(['long', 'short']).describe('Position side: long (buy) or short (sell)'),
     amountUsdt: z.number().describe('Amount in USDT to invest'),
     leverage: z.number().optional().describe('Leverage multiplier (default: 1)'),
-    entryType: z.enum(['market', 'limit']).optional().describe('Entry order type (default: market)'),
+    entryType: z
+      .enum(['market', 'limit'])
+      .optional()
+      .describe('Entry order type (default: market)'),
     entryPrice: z.number().optional().describe('Entry price for limit orders'),
     takeProfitPrice: z.number().optional().describe('Take profit price'),
     stopLossPrice: z.number().optional().describe('Stop loss price'),
@@ -70,7 +73,10 @@ const closePositionTool = createTool({
   description: 'Close an open trading position by symbol',
   inputSchema: z.object({
     symbol: z.string().describe('Trading symbol to close (e.g., BTC, ETH, SOL)'),
-    closeType: z.enum(['market', 'limit']).optional().describe('Close order type (default: market)'),
+    closeType: z
+      .enum(['market', 'limit'])
+      .optional()
+      .describe('Close order type (default: market)'),
     closePrice: z.number().optional().describe('Close price for limit orders'),
     closeRatio: z.number().optional().describe('Ratio of position to close (0-1, default: 1)'),
   }),

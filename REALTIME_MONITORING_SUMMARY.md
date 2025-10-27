@@ -7,6 +7,7 @@
 **新增文件：** `src/server/services/realtime-monitor.service.ts`
 
 **功能：**
+
 - ✅ WebSocket 连接到 Hyperliquid
 - ✅ 实时接收仓位更新（size、PnL、杠杆、保证金、清算价）
 - ✅ 实时接收价格更新（BTC、ETH、SOL）
@@ -24,6 +25,7 @@
 **新增文件：** `src/server/services/position-agent-integration.ts`
 
 **功能：**
+
 - ✅ 将仓位变化推送给 Agent
 - ✅ 智能过滤（只推送显著变化）
 - ✅ 冷却机制（防止过于频繁）
@@ -40,6 +42,7 @@
 **新增文件：** `src/server/services/market-signal/hyperliquid-signal.provider.ts`
 
 **功能：**
+
 - ✅ 基于 Hyperliquid 实时数据生成信号
 - ✅ 价格突变检测（短时间内变化>3%）
 - ✅ 补充 CoinGecko 信号源
@@ -54,6 +57,7 @@
 **修改文件：** `src/server/index.ts`
 
 **功能：**
+
 - ✅ 启动时自动初始化实时监控
 - ✅ 自动创建 Agent 集成
 - ✅ 定期清理过期警告（每小时）
@@ -66,12 +70,14 @@
 **新增文件：** `scripts/test-realtime-monitoring.ts`
 
 **功能：**
+
 - ✅ 测试 WebSocket 连接
 - ✅ 实时显示仓位和价格更新
 - ✅ 每30秒打印统计信息
 - ✅ 优雅退出机制
 
 **运行命令：**
+
 ```bash
 pnpm tsx scripts/test-realtime-monitoring.ts
 ```
@@ -82,12 +88,12 @@ pnpm tsx scripts/test-realtime-monitoring.ts
 
 ### 推送策略
 
-| 信号类型 | 阈值 | 冷却时间 | 频率 |
-|---------|------|---------|------|
-| **市场信号** | 强度 low, 评分 ≥50 | 30分钟 | 每小时 3-6 条 |
-| **仓位更新** | PnL变化 >5% 或 杠杆变化 >1x | 10分钟 | 每仓位每小时 6 次 |
-| **仓位警告** | 盈利>20%, 亏损<-15%, 清算<10% | 10分钟 | 每类型每小时 6 次 |
-| **系统通知** | 连接状态变化 | 无 | 按需推送 |
+| 信号类型     | 阈值                          | 冷却时间 | 频率              |
+| ------------ | ----------------------------- | -------- | ----------------- |
+| **市场信号** | 强度 low, 评分 ≥50            | 30分钟   | 每小时 3-6 条     |
+| **仓位更新** | PnL变化 >5% 或 杠杆变化 >1x   | 10分钟   | 每仓位每小时 6 次 |
+| **仓位警告** | 盈利>20%, 亏损<-15%, 清算<10% | 10分钟   | 每类型每小时 6 次 |
+| **系统通知** | 连接状态变化                  | 无       | 按需推送          |
 
 ### 总体频率
 
@@ -146,14 +152,14 @@ pnpm tsx scripts/test-realtime-monitoring.ts
 
 ### 之前 vs 现在
 
-| 功能 | 之前 | 现在 |
-|-----|------|------|
-| **仓位监控** | ❌ 无 | ✅ WebSocket 实时 |
-| **价格更新** | ❌ REST API 轮询 | ✅ WebSocket 推送 |
-| **信号来源** | 1个（CoinGecko） | 3个（+Hyperliquid +仓位监控） |
-| **Agent通知** | 仅市场信号 | 市场+仓位+风险警告 |
-| **响应延迟** | 1-60分钟 | 实时（秒级） |
-| **推送频率** | 不可控 | 精确控制（5分钟/条） |
+| 功能          | 之前             | 现在                          |
+| ------------- | ---------------- | ----------------------------- |
+| **仓位监控**  | ❌ 无            | ✅ WebSocket 实时             |
+| **价格更新**  | ❌ REST API 轮询 | ✅ WebSocket 推送             |
+| **信号来源**  | 1个（CoinGecko） | 3个（+Hyperliquid +仓位监控） |
+| **Agent通知** | 仅市场信号       | 市场+仓位+风险警告            |
+| **响应延迟**  | 1-60分钟         | 实时（秒级）                  |
+| **推送频率**  | 不可控           | 精确控制（5分钟/条）          |
 
 ---
 
@@ -204,6 +210,7 @@ pnpm tsx scripts/test-realtime-monitoring.ts
 ```
 
 **预期输出：**
+
 - ✅ WebSocket 已连接
 - 📊 仓位更新（实时）
 - 💰 价格更新（实时）
@@ -213,6 +220,7 @@ pnpm tsx scripts/test-realtime-monitoring.ts
 ### 2. 查看日志
 
 正常运行时的日志：
+
 ```
 [RealtimeMonitor] WebSocket connected
 [PositionAgent] Position update: BTC PnL: 8.50%
@@ -222,6 +230,7 @@ pnpm tsx scripts/test-realtime-monitoring.ts
 ```
 
 冷却机制日志：
+
 ```
 [PositionAgent] Position update position_BTC in cooldown (3.2min ago)
 [SignalNotifier] Signal price_breakout_BTC_buy in cooldown (15.5min ago)
@@ -273,6 +282,7 @@ pnpm tsx scripts/test-realtime-monitoring.ts
 ✅ **完整测试**：测试脚本验证功能
 
 Agent 现在能够：
+
 - 实时了解仓位变化
 - 及时收到市场信号
 - 获得风险警告和建议

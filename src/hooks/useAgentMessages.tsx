@@ -50,7 +50,7 @@ export function useAgentMessages(initialMessages: ChatMessage[] = []) {
       currentStreamingIdRef.current = data.messageId
       setStreamingMessageId(data.messageId)
       setStreamingContent(data.chunk)
-      setStreamingToolCalls([])  // 重置工具调用
+      setStreamingToolCalls([]) // 重置工具调用
     } else {
       // 追加内容到当前消息
       setStreamingContent(prev => prev + data.chunk)
@@ -77,7 +77,7 @@ export function useAgentMessages(initialMessages: ChatMessage[] = []) {
       const exists = prev.find(m => m.id === data.response.id)
       if (exists) {
         // 如果存在（可能是流式传输时临时添加的），替换它
-        return prev.map(m => m.id === data.response.id ? data.response : m)
+        return prev.map(m => (m.id === data.response.id ? data.response : m))
       } else {
         // 如果不存在，添加到列表
         return [...prev, data.response]
@@ -105,54 +105,63 @@ export function useAgentMessages(initialMessages: ChatMessage[] = []) {
     })
   }, [])
 
-  const handleMessageEnqueued = useCallback((data: {
-    id: string
-    content: string
-    source: 'user' | 'system' | 'trading-bot'
-    metadata?: Record<string, unknown>
-    timestamp: Date
-  }) => {
-    console.log('📥 Message enqueued:', data.id)
-    // 立即显示队列中的消息
-    const enqueuedMessage: ChatMessage = {
-      id: data.id,
-      role: data.source === 'user' ? 'user' : 'system',
-      content: data.content,
-      timestamp: new Date(data.timestamp),
-      metadata: {
-        source: data.source,
-        ...data.metadata,
-      },
-    }
-
-    setMessages(prev => {
-      const exists = prev.find(m => m.id === data.id)
-      if (exists) return prev
-      return [...prev, enqueuedMessage]
-    })
-  }, [])
-
-  const handleProcessingStart = useCallback((data: { messageId: string; userMessageId: string }) => {
-    console.log('🚀 Processing started for message:', data.messageId)
-    setProcessingState({
-      isProcessing: true,
-      messageId: data.messageId,
-      stepCount: 0,
-    })
-  }, [])
-
-  const handleStepProgress = useCallback((data: { messageId: string; stepNumber: number; stepType: string }) => {
-    console.log('📊 Step progress:', data.stepNumber, data.stepType)
-    setProcessingState(prev => {
-      if (prev.messageId === data.messageId) {
-        return {
-          ...prev,
-          stepCount: data.stepNumber,
-        }
+  const handleMessageEnqueued = useCallback(
+    (data: {
+      id: string
+      content: string
+      source: 'user' | 'system' | 'trading-bot'
+      metadata?: Record<string, unknown>
+      timestamp: Date
+    }) => {
+      console.log('📥 Message enqueued:', data.id)
+      // 立即显示队列中的消息
+      const enqueuedMessage: ChatMessage = {
+        id: data.id,
+        role: data.source === 'user' ? 'user' : 'system',
+        content: data.content,
+        timestamp: new Date(data.timestamp),
+        metadata: {
+          source: data.source,
+          ...data.metadata,
+        },
       }
-      return prev
-    })
-  }, [])
+
+      setMessages(prev => {
+        const exists = prev.find(m => m.id === data.id)
+        if (exists) return prev
+        return [...prev, enqueuedMessage]
+      })
+    },
+    []
+  )
+
+  const handleProcessingStart = useCallback(
+    (data: { messageId: string; userMessageId: string }) => {
+      console.log('🚀 Processing started for message:', data.messageId)
+      setProcessingState({
+        isProcessing: true,
+        messageId: data.messageId,
+        stepCount: 0,
+      })
+    },
+    []
+  )
+
+  const handleStepProgress = useCallback(
+    (data: { messageId: string; stepNumber: number; stepType: string }) => {
+      console.log('📊 Step progress:', data.stepNumber, data.stepType)
+      setProcessingState(prev => {
+        if (prev.messageId === data.messageId) {
+          return {
+            ...prev,
+            stepCount: data.stepNumber,
+          }
+        }
+        return prev
+      })
+    },
+    []
+  )
 
   // 🔥 修复：合并流式消息逻辑
   const allMessages = [...messages]

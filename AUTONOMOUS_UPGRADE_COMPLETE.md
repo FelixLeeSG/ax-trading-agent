@@ -12,17 +12,20 @@
 ### 1. 技术分析工具 (3个新工具)
 
 #### ✅ `get_kline_data` - K线数据
+
 - 获取 OHLC (开/高/低/收) 数据
 - 支持 1/7/14/30 天历史数据
 - 来源: CoinGecko API
 
 #### ✅ `get_technical_indicators` - 技术指标
+
 - **RSI** (相对强弱指标) - 识别超买超卖
 - **MACD** (异同移动平均线) - 趋势转折信号
 - **SMA/EMA** (移动平均线) - 趋势方向
 - **Bollinger Bands** (布林带) - 波动区间
 
 #### ✅ `analyze_technicals` - 完整技术分析
+
 - 趋势判断 (上升/下降/中性)
 - 趋势强度 (强/中/弱)
 - 支撑位和阻力位
@@ -32,6 +35,7 @@
 ### 2. Agent 自动交易模式
 
 #### ✅ 完全自主决策
+
 - 不再询问用户 "是否要交易?"
 - 收到信号后，立即分析并决策
 - 满足条件 → 执行交易
@@ -40,11 +44,13 @@
 #### ✅ 明确的决策框架
 
 **分析步骤**:
+
 1. `analyze_technicals(symbol)` - 技术分析
 2. `get_portfolio_summary()` - 检查现有仓位
 3. `list_strategies({symbol})` - 避免重复持仓
 
 **风险评估** (全部满足才交易):
+
 - ✓ 技术分析置信度 ≥ 70%
 - ✓ 信号强度为 high 或 medium
 - ✓ RSI 在 20-80 之间 (避免极端)
@@ -52,6 +58,7 @@
 - ✓ 总仓位 < $1000 USDT
 
 **执行操作**:
+
 - 满足 → `open_long/short` + `mark_signal_processed('traded')`
 - 不满足 → `mark_signal_processed('ignored')` + 详细原因
 
@@ -60,6 +67,7 @@
 #### ✅ 改进的信号推送消息
 
 **之前**:
+
 ```
 🚨 重要市场信号
 币种：BTC
@@ -67,6 +75,7 @@
 ```
 
 **现在**:
+
 ```
 🚨 自动交易信号 - 需要立即决策
 
@@ -87,17 +96,20 @@
 ### 4. 严格的风险管理
 
 #### ✅ 仓位限制
+
 - 单笔交易: $50-100 USDT
 - 总仓位: 最多 $1000 USDT
 - 杠杆: 固定 1x (无杠杆)
 - 单币种: 最多 1 个持仓
 
 #### ✅ 强制止损/止盈
+
 - 止损: 3-5% 距离 (基于支撑位)
 - 止盈: 5-10% 距离 (基于阻力位)
 - 所有交易必须设置 SL/TP
 
 #### ✅ 入场条件
+
 - 技术置信度 ≥ 70%
 - 信号强度 ≥ medium
 - RSI 不在极端区域
@@ -106,6 +118,7 @@
 ## 📦 新增文件
 
 ### 服务和工具
+
 ```
 src/server/services/market-signal/
 ├── coingecko.provider.ts     [已更新] 添加 getOHLC 方法
@@ -114,24 +127,28 @@ src/server/services/market-signal/
 ```
 
 ### Agent 配置
+
 ```
 src/server/mastra/agents/
 └── trading.agent.ts           [已更新] 自动交易模式 + 技术工具
 ```
 
 ### 信号推送
+
 ```
 src/server/services/market-signal/
 └── signal-notifier.service.ts [已更新] 强制响应推送
 ```
 
 ### 测试脚本
+
 ```
 scripts/
 └── test-technical-analysis.ts [新增] 技术分析测试
 ```
 
 ### 文档
+
 ```
 AUTONOMOUS_TRADING_SYSTEM.md   [新增] 完整使用指南
 AUTONOMOUS_UPGRADE_COMPLETE.md [新增] 本文件
@@ -154,6 +171,7 @@ npx tsx scripts/test-technical-analysis.ts
 ```
 
 **结果**:
+
 - ✓ K线数据获取成功 (180根)
 - ✓ 技术指标计算成功 (RSI, MACD, MA, BB)
 - ✓ 价格行为分析成功 (趋势、支撑/阻力)
@@ -166,6 +184,7 @@ npx tsx scripts/test-agent-integration.ts
 ```
 
 **结果**:
+
 - ✓ 信号检测成功 (2个信号)
 - ✓ 推送到 Agent 成功
 - ✓ 工具可用性验证成功 (11个工具)
@@ -182,17 +201,18 @@ npx tsc --noEmit
 
 **总工具数**: 11 个
 
-| 类别 | 工具数 | 工具名称 |
-|------|--------|----------|
-| 交易 | 4 | open_long, open_short, close_position, get_market_data |
-| 信号 | 4 | get_market_signals, get_current_prices, analyze_market_signal, mark_signal_processed |
-| 技术 | 3 | get_kline_data, get_technical_indicators, analyze_technicals |
+| 类别 | 工具数 | 工具名称                                                                             |
+| ---- | ------ | ------------------------------------------------------------------------------------ |
+| 交易 | 4      | open_long, open_short, close_position, get_market_data                               |
+| 信号 | 4      | get_market_signals, get_current_prices, analyze_market_signal, mark_signal_processed |
+| 技术 | 3      | get_kline_data, get_technical_indicators, analyze_technicals                         |
 
 ## 🔑 关键变化
 
 ### Agent Instructions
 
 **之前**:
+
 ```
 Your responsibilities:
 1. Execute trading strategies based on market analysis and user requests
@@ -200,6 +220,7 @@ Your responsibilities:
 ```
 
 **现在**:
+
 ```
 🚨 CRITICAL: AUTONOMOUS OPERATION MODE 🚨
 You are a PERSISTENT SERVICE running 24/7. You MUST make trading decisions

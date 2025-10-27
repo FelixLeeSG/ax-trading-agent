@@ -3,6 +3,7 @@
 ## 📋 概述
 
 市场信号系统自动监控 BTC、ETH、SOL 的市场数据，并在检测到交易机会时生成信号。系统集成了：
+
 - **CoinGecko API**：获取实时价格和市场数据
 - **Alternative.me API**：获取 Fear & Greed 指数
 - 自动信号检测和数据库存储
@@ -57,10 +58,12 @@ npm run dev
 ### 1. 价格突破信号 (price_breakout)
 
 **触发条件：**
+
 - 24小时涨跌幅 > 5%
 - 1小时涨跌幅 > 2%
 
 **示例：**
+
 ```
 类型：price_breakout
 币种：ETH
@@ -72,10 +75,12 @@ npm run dev
 ### 2. 极端情绪信号 (sentiment_extreme)
 
 **触发条件：**
+
 - Fear & Greed 指数 < 25（极度恐慌）+ BTC 占比 > 60%
 - Fear & Greed 指数 > 75（极度贪婪）
 
 **示例：**
+
 ```
 类型：sentiment_extreme
 币种：BTC
@@ -87,9 +92,11 @@ npm run dev
 ### 3. 市场结构信号 (market_structure)
 
 **触发条件：**
+
 - BTC 占比 < 50% 且总市值上涨 > 2%（山寨币季节）
 
 **示例：**
+
 ```
 类型：market_structure
 币种：MARKET
@@ -106,8 +113,8 @@ npm run dev
 ```typescript
 // 获取最新信号
 const signals = await trpc.marketSignal.getLatestSignals.query({
-  symbol: 'BTC',  // 可选
-  limit: 20       // 可选
+  symbol: 'BTC', // 可选
+  limit: 20, // 可选
 })
 
 // 获取未处理的信号
@@ -115,12 +122,12 @@ const unprocessed = await trpc.marketSignal.getUnprocessedSignals.query()
 
 // 标记信号为已处理
 await trpc.marketSignal.markSignalProcessed.mutate({
-  signalId: 'signal-id-here'
+  signalId: 'signal-id-here',
 })
 
 // 获取最新市场快照
 const snapshots = await trpc.marketSignal.getLatestSnapshots.query({
-  symbols: ['BTC', 'ETH', 'SOL']
+  symbols: ['BTC', 'ETH', 'SOL'],
 })
 
 // 手动触发扫描
@@ -205,36 +212,36 @@ SIGNAL_MONITORED_SYMBOLS=bitcoin,ethereum,solana,cardano,polkadot
 
 存储检测到的交易信号：
 
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| id | TEXT | 唯一ID |
-| type | TEXT | 信号类型 |
-| symbol | TEXT | 币种符号 |
-| action | TEXT | 操作建议 (buy/sell/watch) |
-| strength | TEXT | 信号强度 (high/medium/low) |
-| score | REAL | 信号评分 (-100 to 100) |
-| reason | TEXT | 触发原因 |
-| metadata | TEXT | 元数据 (JSON) |
-| created_at | TEXT | 创建时间 |
-| expires_at | TEXT | 过期时间 |
-| is_processed | INTEGER | 是否已处理 |
+| 字段         | 类型    | 说明                       |
+| ------------ | ------- | -------------------------- |
+| id           | TEXT    | 唯一ID                     |
+| type         | TEXT    | 信号类型                   |
+| symbol       | TEXT    | 币种符号                   |
+| action       | TEXT    | 操作建议 (buy/sell/watch)  |
+| strength     | TEXT    | 信号强度 (high/medium/low) |
+| score        | REAL    | 信号评分 (-100 to 100)     |
+| reason       | TEXT    | 触发原因                   |
+| metadata     | TEXT    | 元数据 (JSON)              |
+| created_at   | TEXT    | 创建时间                   |
+| expires_at   | TEXT    | 过期时间                   |
+| is_processed | INTEGER | 是否已处理                 |
 
 ### market_snapshots
 
 存储市场快照数据：
 
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| id | TEXT | 唯一ID |
-| symbol | TEXT | 币种符号 |
-| price | REAL | 当前价格 |
-| price_change_24h | REAL | 24h价格变化 |
-| price_change_percentage_24h | REAL | 24h涨跌幅 |
-| volume_24h | REAL | 24h交易量 |
-| market_cap | REAL | 市值 |
-| fear_greed_index | INTEGER | 恐慌贪婪指数 |
-| btc_dominance | REAL | BTC 市场占比 |
-| created_at | TEXT | 创建时间 |
+| 字段                        | 类型    | 说明         |
+| --------------------------- | ------- | ------------ |
+| id                          | TEXT    | 唯一ID       |
+| symbol                      | TEXT    | 币种符号     |
+| price                       | REAL    | 当前价格     |
+| price_change_24h            | REAL    | 24h价格变化  |
+| price_change_percentage_24h | REAL    | 24h涨跌幅    |
+| volume_24h                  | REAL    | 24h交易量    |
+| market_cap                  | REAL    | 市值         |
+| fear_greed_index            | INTEGER | 恐慌贪婪指数 |
+| btc_dominance               | REAL    | BTC 市场占比 |
+| created_at                  | TEXT    | 创建时间     |
 
 ## 🔍 常见问题
 
@@ -248,13 +255,13 @@ A: 编辑 `signal-detector.service.ts` 中的 `SignalDetectionConfig` 默认值�
 
 ```typescript
 this.config = {
-  priceBreakoutThreshold: 5,      // 价格突破阈值（%）
-  priceBreakout1hThreshold: 2,    // 1h突破阈值（%）
-  fearThreshold: 25,               // 恐慌阈值
-  greedThreshold: 75,              // 贪婪阈值
-  btcDominanceHigh: 60,            // BTC高占比阈值
-  btcDominanceLow: 50,             // BTC低占比阈值
-  signalCooldown: 60,              // 信号去重时间（分钟）
+  priceBreakoutThreshold: 5, // 价格突破阈值（%）
+  priceBreakout1hThreshold: 2, // 1h突破阈值（%）
+  fearThreshold: 25, // 恐慌阈值
+  greedThreshold: 75, // 贪婪阈值
+  btcDominanceHigh: 60, // BTC高占比阈值
+  btcDominanceLow: 50, // BTC低占比阈值
+  signalCooldown: 60, // 信号去重时间（分钟）
   ...config,
 }
 ```
@@ -271,6 +278,7 @@ sqlite3 local.db "SELECT * FROM market_signals ORDER BY created_at DESC LIMIT 10
 ### Q: 系统会自动清理旧数据吗？
 
 A: 会。调度器每小时自动执行清理任务：
+
 - 过期信号（expires_at 过期超过1天）
 - 旧快照（7天前的数据）
 

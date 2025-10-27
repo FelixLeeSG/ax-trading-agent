@@ -54,7 +54,6 @@ async function testMarketDataSubscription() {
     }
 
     console.log('\n✅ 市场数据订阅功能测试完成！')
-
   } catch (error) {
     console.error('❌ 测试失败:', error)
     process.exit(1)

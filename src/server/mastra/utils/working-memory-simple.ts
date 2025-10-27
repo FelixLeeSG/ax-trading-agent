@@ -1,5 +1,8 @@
 import { db } from '../../db'
-import { defaultTradingAgentWorkingMemory, type TradingAgentWorkingMemory } from '../schemas/working-memory.schema'
+import {
+  defaultTradingAgentWorkingMemory,
+  type TradingAgentWorkingMemory,
+} from '../schemas/working-memory.schema'
 
 /**
  * 简化的 Working Memory 管理

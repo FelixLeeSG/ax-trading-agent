@@ -23,12 +23,14 @@
 **文件**: [`src/server/mastra/utils/working-memory-simple.ts`](src/server/mastra/utils/working-memory-simple.ts)
 
 **核心思路**：
+
 - 绕过 Mastra Storage API，直接使用 SQLite 数据库
 - 创建独立的 `agent_working_memory` 表存储参数
 - 统一参数顺序：`(threadId, resourceId)`
 - 简化错误处理逻辑
 
 **优势**：
+
 1. ✅ **简单可靠**：直接数据库操作，避免 API 兼容问题
 2. ✅ **高性能**：减少中间层，提升读写速度
 3. ✅ **易于调试**：可直接查看数据库内容
@@ -63,9 +65,11 @@ initWorkingMemoryTable(): Promise<void>
 ## 测试验证
 
 ### 1. 单元测试
+
 **脚本**: `scripts/test-simple-working-memory.ts`
 
 测试基本的读写功能：
+
 ```bash
 npx tsx scripts/test-simple-working-memory.ts
 ```
@@ -73,14 +77,17 @@ npx tsx scripts/test-simple-working-memory.ts
 结果：✅ 通过
 
 ### 2. 端到端测试
+
 **脚本**: `scripts/test-trading-params-e2e.ts`
 
 测试完整的工具调用流程：
+
 ```bash
 npx tsx scripts/test-trading-params-e2e.ts
 ```
 
 测试场景：
+
 - 📊 通过工具获取交易参数
 - ✏️ 通过工具更新参数
 - 🔍 验证更新成功
@@ -123,11 +130,13 @@ Agent：当前交易参数配置：
 ## 相关文件
 
 ### 核心文件
+
 - `src/server/mastra/utils/working-memory-simple.ts` - 简化的 Working Memory 管理
 - `src/server/mastra/tools/trading-parameters.tools.ts` - 交易参数工具
 - `src/server/services/persistent-agent-service.ts` - 持久化 Agent 服务
 
 ### 测试脚本
+
 - `scripts/init-working-memory-table.ts` - 初始化数据库表
 - `scripts/test-simple-working-memory.ts` - 单元测试
 - `scripts/test-trading-params-e2e.ts` - 端到端测试

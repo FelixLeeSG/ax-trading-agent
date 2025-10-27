@@ -30,10 +30,7 @@ export class PositionAgentIntegration {
   private lastPositionUpdate: Map<string, Date> = new Map()
   private readonly POSITION_UPDATE_COOLDOWN_MS = 10 * 60 * 1000 // 10分钟冷却
 
-  private constructor(
-    monitor: RealtimeMonitorService,
-    config?: Partial<PositionAlertConfig>
-  ) {
+  private constructor(monitor: RealtimeMonitorService, config?: Partial<PositionAlertConfig>) {
     this.monitor = monitor
     this.config = {
       enableAlerts: true,
@@ -103,7 +100,9 @@ export class PositionAgentIntegration {
       // 计算盈亏百分比
       const pnlPercent = (position.unrealizedPnl / position.marginUsed) * 100
 
-      console.log(`📊 [PositionAgent] Position update: ${position.symbol} PnL: ${pnlPercent.toFixed(2)}%`)
+      console.log(
+        `📊 [PositionAgent] Position update: ${position.symbol} PnL: ${pnlPercent.toFixed(2)}%`
+      )
 
       // 检查冷却时间（避免过于频繁）
       const updateKey = `position_${position.symbol}`
@@ -112,7 +111,9 @@ export class PositionAgentIntegration {
       if (lastUpdate) {
         const timeSince = Date.now() - lastUpdate.getTime()
         if (timeSince < this.POSITION_UPDATE_COOLDOWN_MS) {
-          console.log(`[PositionAgent] Position update ${updateKey} in cooldown (${(timeSince / 1000 / 60).toFixed(1)}min ago)`)
+          console.log(
+            `[PositionAgent] Position update ${updateKey} in cooldown (${(timeSince / 1000 / 60).toFixed(1)}min ago)`
+          )
           return
         }
       }
@@ -197,7 +198,8 @@ ${position.liquidationPrice ? `清算价格：$${position.liquidationPrice.toFix
         emoji = '🎉'
         title = '盈利警告'
         if (this.config.enableAutoSuggestions) {
-          suggestion = '\n\n💡 建议：\n- 调用 get_position 查看详细信息\n- 考虑部分止盈，锁定利润\n- 或调整止盈价格到更高位置'
+          suggestion =
+            '\n\n💡 建议：\n- 调用 get_position 查看详细信息\n- 考虑部分止盈，锁定利润\n- 或调整止盈价格到更高位置'
         }
         break
 
@@ -205,7 +207,8 @@ ${position.liquidationPrice ? `清算价格：$${position.liquidationPrice.toFix
         emoji = '🚨'
         title = '亏损警告'
         if (this.config.enableAutoSuggestions) {
-          suggestion = '\n\n💡 建议：\n- 立即调用 get_position 和 analyze_technicals 评估形势\n- 检查止损设置是否合理\n- 考虑是否需要止损离场'
+          suggestion =
+            '\n\n💡 建议：\n- 立即调用 get_position 和 analyze_technicals 评估形势\n- 检查止损设置是否合理\n- 考虑是否需要止损离场'
         }
         break
 
@@ -213,7 +216,8 @@ ${position.liquidationPrice ? `清算价格：$${position.liquidationPrice.toFix
         emoji = '🔴'
         title = '清算风险警告'
         if (this.config.enableAutoSuggestions) {
-          suggestion = '\n\n⚠️ 紧急建议：\n- 立即调用 close_position 平仓\n- 或追加保证金降低杠杆\n- 不要犹豫，避免爆仓！'
+          suggestion =
+            '\n\n⚠️ 紧急建议：\n- 立即调用 close_position 平仓\n- 或追加保证金降低杠杆\n- 不要犹豫，避免爆仓！'
         }
         break
     }

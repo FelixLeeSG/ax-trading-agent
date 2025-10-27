@@ -4,15 +4,15 @@
 
 ### 方案对比
 
-| 特性 | Railway Volume | Turso 云数据库 |
-|------|---------------|--------------|
-| **成本** | 免费（Volume 存储 $0.25/GB/月） | 免费层（3个DB，9GB存储） |
-| **配置难度** | ⭐ 简单 | ⭐⭐ 中等 |
-| **备份** | ❌ 需手动 | ✅ 自动每日 |
-| **高可用** | ❌ 单实例 | ✅ 多区域复制 |
-| **延迟** | ✅ 极低 | ✅ 低（边缘网络） |
-| **扩展性** | ⚠️ 有限 | ✅ 无限 |
-| **适用场景** | 开发/测试/小规模 | 生产/中大规模 |
+| 特性         | Railway Volume                  | Turso 云数据库           |
+| ------------ | ------------------------------- | ------------------------ |
+| **成本**     | 免费（Volume 存储 $0.25/GB/月） | 免费层（3个DB，9GB存储） |
+| **配置难度** | ⭐ 简单                         | ⭐⭐ 中等                |
+| **备份**     | ❌ 需手动                       | ✅ 自动每日              |
+| **高可用**   | ❌ 单实例                       | ✅ 多区域复制            |
+| **延迟**     | ✅ 极低                         | ✅ 低（边缘网络）        |
+| **扩展性**   | ⚠️ 有限                         | ✅ 无限                  |
+| **适用场景** | 开发/测试/小规模                | 生产/中大规模            |
 
 ---
 
@@ -21,18 +21,22 @@
 ### 选项 A: Railway Volume（5 分钟配置）
 
 #### 1. 创建 Volume
+
 在 Railway 项目中：
+
 - Volumes → New Volume
 - 挂载路径：`/data`
 - 大小：1GB
 
 #### 2. 设置环境变量
+
 ```bash
 TURSO_CONNECTION_URL=file:/data/production.db
 NODE_ENV=production
 ```
 
 #### 3. 完成 ✅
+
 部署后数据自动持久化到 `/data/production.db`
 
 ---
@@ -40,6 +44,7 @@ NODE_ENV=production
 ### 选项 B: Turso 云数据库（10 分钟配置）
 
 #### 1. 安装 Turso CLI
+
 ```bash
 # macOS
 brew install tursodatabase/tap/turso
@@ -49,6 +54,7 @@ curl -sSfL https://get.tur.so/install.sh | bash
 ```
 
 #### 2. 创建数据库
+
 ```bash
 # 登录
 turso auth login
@@ -66,7 +72,9 @@ turso db tokens create ax-trading-prod
 ```
 
 #### 3. 设置环境变量
+
 在 Railway Variables 中添加：
+
 ```bash
 TURSO_CONNECTION_URL=libsql://ax-trading-prod-xxx.turso.io
 TURSO_AUTH_TOKEN=eyJhbGciOiJFZERTQSIs...
@@ -74,6 +82,7 @@ NODE_ENV=production
 ```
 
 #### 4. 完成 ✅
+
 部署后自动连接云数据库，数据自动备份
 
 ---
@@ -129,6 +138,7 @@ turso org billing
 ### 表列表
 
 1. **strategies** - 交易策略
+
    ```sql
    CREATE TABLE strategies (
      id TEXT PRIMARY KEY,
@@ -142,6 +152,7 @@ turso org billing
    ```
 
 2. **orders** - 订单记录
+
    ```sql
    CREATE TABLE orders (
      id TEXT PRIMARY KEY,
@@ -183,6 +194,7 @@ SELECT COUNT(*) FROM messages;
 ### 问题：数据库连接失败
 
 #### Railway Volume 模式
+
 ```bash
 # 1. 检查 Volume 是否挂载
 railway shell
@@ -198,6 +210,7 @@ ls -la /data/production.db
 ```
 
 #### Turso 云模式
+
 ```bash
 # 1. 验证 URL 格式
 echo $TURSO_CONNECTION_URL
@@ -214,11 +227,13 @@ turso db shell ax-trading-prod "SELECT 1;"
 ### 问题：数据丢失
 
 #### Railway Volume
+
 - ✅ Volume 重启不会丢失
 - ❌ 删除 Volume 会永久删除
 - 💡 **解决**: 定期备份
 
 #### Turso 云
+
 - ✅ 自动每日备份（保留 30 天）
 - ✅ 数据永久保存
 - 💡 **恢复**: `turso db restore ax-trading-prod <backup-id>`
@@ -228,29 +243,35 @@ turso db shell ax-trading-prod "SELECT 1;"
 ## 💡 最佳实践
 
 ### 开发环境
+
 ```bash
 # .env.local
 TURSO_CONNECTION_URL=file:local.db
 ```
+
 - 使用本地 SQLite
 - 快速迭代
 - 不影响生产数据
 
 ### 测试环境（Railway）
+
 ```bash
 # Railway Variables
 TURSO_CONNECTION_URL=file:/data/staging.db
 ```
+
 - 使用 Volume
 - 独立测试数据
 - 成本低
 
 ### 生产环境（Railway）
+
 ```bash
 # Railway Variables - 推荐 Turso 云
 TURSO_CONNECTION_URL=libsql://prod.turso.io
 TURSO_AUTH_TOKEN=your-token
 ```
+
 - 使用 Turso 云数据库
 - 自动备份
 - 高可用
@@ -261,6 +282,7 @@ TURSO_AUTH_TOKEN=your-token
 ## 📊 监控
 
 ### Railway Volume 监控
+
 ```bash
 # 磁盘使用
 railway shell "df -h /data"
@@ -273,6 +295,7 @@ railway shell "du -h /data/*.wal"
 ```
 
 ### Turso 云监控
+
 ```bash
 # 查看使用情况
 turso db inspect ax-trading-prod
@@ -305,11 +328,13 @@ turso db show ax-trading-prod
 ## 需要帮助？
 
 ### Railway Volume 问题
+
 1. 检查 Volume 是否创建并挂载
 2. 验证路径：`file:/data/production.db`（注意开头是 `file:`）
 3. 查看 [DATABASE_PERSISTENCE_GUIDE.md](./DATABASE_PERSISTENCE_GUIDE.md#故障排除)
 
 ### Turso 云数据库问题
+
 1. 验证 URL 格式：`libsql://`（不是 `https://`）
 2. 确认 Token 有效：`turso db tokens validate <token>`
 3. 查看 [Turso 文档](https://docs.turso.tech)

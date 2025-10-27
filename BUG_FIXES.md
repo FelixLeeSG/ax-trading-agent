@@ -9,6 +9,7 @@
 ### Bug 1: 资产索引硬编码 ❌ → ✅
 
 **问题描述**:
+
 ```typescript
 // 旧代码 - 硬编码资产索引
 private getAssetIndex(symbol: string): number {
@@ -25,6 +26,7 @@ private getAssetIndex(symbol: string): number {
 **问题影响**: 下单时使用错误的资产索引，导致订单失败
 
 **修复方案**:
+
 ```typescript
 // 新代码 - 动态获取资产索引
 async getAssetIndex(symbol: string): Promise<number> {
@@ -41,6 +43,7 @@ async getAssetIndex(symbol: string): Promise<number> {
 ### Bug 2: 价格精度错误 ❌ → ✅
 
 **问题描述**:
+
 ```typescript
 // 旧代码 - 错误地使用数量精度格式化价格
 async formatPrice(symbol: string, price: number): Promise<number> {
@@ -51,10 +54,12 @@ async formatPrice(symbol: string, price: number): Promise<number> {
 ```
 
 **问题影响**:
+
 - BTC 价格 `117750.33` 被错误格式化为 `117750.33000`（5位小数）
 - Hyperliquid 拒绝订单，报错：`Order has invalid price`
 
 **错误日志**:
+
 ```
 [OrderExecution] 格式化价格 { original: 117770.22, formatted: 117770.22 }
 ApiRequestError: Order 0: Order has invalid price.
@@ -62,6 +67,7 @@ ApiRequestError: Order 0: Order has invalid price.
 
 **发现过程**:
 通过查询订单簿发现：
+
 ```bash
 买单前 5 档:
   1. 价格: 115375.0  # ✅ 注意都是整数！
@@ -70,6 +76,7 @@ ApiRequestError: Order 0: Order has invalid price.
 ```
 
 **修复方案**:
+
 ```typescript
 // 新代码 - 基于价格大小的智能精度判断
 async formatPrice(symbol: string, price: number): Promise<number> {
@@ -92,6 +99,7 @@ async formatPrice(symbol: string, price: number): Promise<number> {
 ### Bug 3: 订单数量太小被舍入为 0 ❌ → ✅
 
 **问题描述**:
+
 ```
 订单金额: 0.5 USDC
 计算数量: 0.000004330335297862114 BTC
@@ -99,6 +107,7 @@ async formatPrice(symbol: string, price: number): Promise<number> {
 ```
 
 **问题影响**:
+
 ```
 ApiRequestError: Order 0: Order has zero size.
 ```
@@ -106,6 +115,7 @@ ApiRequestError: Order 0: Order has zero size.
 **修复方案**:
 
 1. **添加订单验证**:
+
 ```typescript
 async validateOrder(params: {
   symbol: string
@@ -136,6 +146,7 @@ async validateOrder(params: {
 ```
 
 2. **在下单前调用验证**:
+
 ```typescript
 const validation = await this.utils.validateOrder({
   symbol: params.symbol,
@@ -160,6 +171,7 @@ if (!validation.valid) {
 ### Bug 4: 最小订单金额限制 ❌ → ✅
 
 **问题描述**:
+
 ```
 订单金额: 2 USDC
 ApiRequestError: Order 0: Order must have minimum value of $10. asset=3
@@ -168,6 +180,7 @@ ApiRequestError: Order 0: Order must have minimum value of $10. asset=3
 **修复方案**:
 
 1. **添加常量定义**:
+
 ```typescript
 export class HyperliquidUtils {
   public static readonly MIN_ORDER_VALUE_USD = 10 // 最小订单金额 $10
@@ -176,6 +189,7 @@ export class HyperliquidUtils {
 ```
 
 2. **在验证中检查**:
+
 ```typescript
 const orderValue = this.calculateOrderValue(params.price, formattedQty)
 if (orderValue < HyperliquidUtils.MIN_ORDER_VALUE_USD) {
@@ -193,24 +207,26 @@ if (orderValue < HyperliquidUtils.MIN_ORDER_VALUE_USD) {
 ### Bug 5: 市价单价格处理错误 ❌ → ✅
 
 **问题描述**:
+
 ```typescript
 // 旧代码 - 市价单使用价格 0
-orderPrice = 0  // ❌ Hyperliquid 可能拒绝此价格
+orderPrice = 0 // ❌ Hyperliquid 可能拒绝此价格
 ```
 
 **修复方案**:
+
 ```typescript
 // 新代码 - 市价单转换为带滑点的限价单
 if (params.orderType === 'market') {
   // 获取当前价格
   const currentPrice = await this.marketData.getCurrentPrice(params.symbol)
-  const slippage = HyperliquidUtils.PRICE_SLIPPAGE_MARKET_ORDER  // 5%
+  const slippage = HyperliquidUtils.PRICE_SLIPPAGE_MARKET_ORDER // 5%
 
   // 买入：使用高于市价的价格；卖出：使用低于市价的价格
   const priceWithSlippage =
     params.side === 'buy'
-      ? currentPrice * (1 + slippage)  // +5%
-      : currentPrice * (1 - slippage)  // -5%
+      ? currentPrice * (1 + slippage) // +5%
+      : currentPrice * (1 - slippage) // -5%
 
   orderPrice = await this.utils.formatPrice(params.symbol, priceWithSlippage)
 
@@ -223,6 +239,7 @@ if (params.orderType === 'market') {
 ```
 
 **好处**:
+
 - ✅ 避免 "invalid price" 错误
 - ✅ 保证成交（市价买入时价格略高于市价）
 - ✅ 限制最大滑点（最多 5%）
@@ -250,6 +267,7 @@ async validateOrder(params: {
 ```
 
 **验证项目**:
+
 - ✅ 数量 > 0
 - ✅ 格式化后数量 != 0
 - ✅ 订单金额 >= $10
@@ -269,11 +287,13 @@ calculateOrderValue(price: number, quantity: number): number
 ## 测试覆盖
 
 ### 测试统计
+
 - **测试文件**: 3 个
 - **测试用例**: 30 个
 - **通过率**: 100% ✅
 
 ### 测试文件
+
 1. `test/hyperliquid-utils.test.ts` - 12个测试
 2. `test/market-data.service.test.ts` - 7个测试
 3. `test/order-execution.service.test.ts` - 11个测试
@@ -345,7 +365,7 @@ if (orderAmount < minOrderValue) {
 const formattedPrice = await utils.formatPrice(symbol, price)
 
 // ❌ 不要手动格式化
-const wrongPrice = parseFloat(price.toFixed(5))  // 错误！
+const wrongPrice = parseFloat(price.toFixed(5)) // 错误！
 ```
 
 ---

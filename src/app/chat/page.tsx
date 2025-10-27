@@ -190,14 +190,16 @@ function ChatPageContent() {
 
 export default function ChatPage() {
   return (
-    <Suspense fallback={
-      <div className="flex h-screen items-center justify-center bg-gray-50">
-        <div className="text-center">
-          <div className="mb-4 text-6xl">💬</div>
-          <p className="text-gray-500">加载中...</p>
+    <Suspense
+      fallback={
+        <div className="flex h-screen items-center justify-center bg-gray-50">
+          <div className="text-center">
+            <div className="mb-4 text-6xl">💬</div>
+            <p className="text-gray-500">加载中...</p>
+          </div>
         </div>
-      </div>
-    }>
+      }
+    >
       <ChatPageContent />
     </Suspense>
   )

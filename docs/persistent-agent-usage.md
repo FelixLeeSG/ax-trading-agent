@@ -68,7 +68,7 @@ console.log(result)
 
 ```typescript
 const subscription = trpc.persistentAgent.subscribe.subscribe(undefined, {
-  onData: (event) => {
+  onData: event => {
     console.log('Event received:', event.type, event.data)
 
     switch (event.type) {
@@ -112,7 +112,7 @@ const subscription = trpc.persistentAgent.subscribe.subscribe(undefined, {
         break
     }
   },
-  onError: (error) => {
+  onError: error => {
     console.error('Subscription error:', error)
   },
 })
@@ -223,14 +223,14 @@ export function PersistentAgentChat() {
   // 订阅实时更新
   useEffect(() => {
     const subscription = trpc.persistentAgent.subscribe.subscribe(undefined, {
-      onData: (event) => {
+      onData: event => {
         if (event.type === 'message') {
           const message = event.data as AgentMessage
-          setMessages((prev) => [...prev, message])
+          setMessages(prev => [...prev, message])
           setStreamingText('')
         } else if (event.type === 'chunk') {
           const { chunk } = event.data as { chunk: string }
-          setStreamingText((prev) => prev + chunk)
+          setStreamingText(prev => prev + chunk)
         } else if (event.type === 'tool-call') {
           const toolCall = event.data as ToolCall
           console.log('Tool called:', toolCall.toolId, toolCall)
@@ -258,12 +258,12 @@ export function PersistentAgentChat() {
   return (
     <div className="chat-container">
       <div className="messages">
-        {messages.map((msg) => (
+        {messages.map(msg => (
           <div key={msg.id} className={`message message-${msg.role}`}>
             <div className="message-content">{msg.content}</div>
             {msg.toolCalls && msg.toolCalls.length > 0 && (
               <div className="tool-calls">
-                {msg.toolCalls.map((tool) => (
+                {msg.toolCalls.map(tool => (
                   <div key={tool.id} className="tool-call">
                     <strong>🔧 {tool.toolId}</strong>
                     <details>
@@ -278,9 +278,7 @@ export function PersistentAgentChat() {
           </div>
         ))}
         {streamingText && (
-          <div className="message message-assistant streaming">
-            {streamingText}
-          </div>
+          <div className="message message-assistant streaming">{streamingText}</div>
         )}
       </div>
 
@@ -288,7 +286,7 @@ export function PersistentAgentChat() {
         <input
           type="text"
           value={input}
-          onChange={(e) => setInput(e.target.value)}
+          onChange={e => setInput(e.target.value)}
           placeholder="输入消息..."
         />
         <button type="submit">发送</button>
@@ -397,15 +395,15 @@ const sendMessage = async (text: string) => {
 
 ## 与 tradingChatRouter 的区别
 
-| 特性                 | tradingChatRouter       | persistentAgent           |
-| -------------------- | ----------------------- | ------------------------- |
-| Agent 实例           | 每个 session 独立       | 全局共享                  |
-| 历史记录             | 由 Mastra memory 管理   | 服务层管理（最近 50 条）  |
-| 消息处理             | 同步处理                | 队列异步处理              |
-| 实时订阅             | 仅流式响应              | 完整事件订阅              |
-| Trading Bot 集成     | 无                      | 自动接收状态更新          |
-| 工具调用跟踪         | 无                      | 完整记录输入输出          |
-| 适用场景             | 独立对话会话            | 全局智能助手/监控面板     |
+| 特性             | tradingChatRouter     | persistentAgent          |
+| ---------------- | --------------------- | ------------------------ |
+| Agent 实例       | 每个 session 独立     | 全局共享                 |
+| 历史记录         | 由 Mastra memory 管理 | 服务层管理（最近 50 条） |
+| 消息处理         | 同步处理              | 队列异步处理             |
+| 实时订阅         | 仅流式响应            | 完整事件订阅             |
+| Trading Bot 集成 | 无                    | 自动接收状态更新         |
+| 工具调用跟踪     | 无                    | 完整记录输入输出         |
+| 适用场景         | 独立对话会话          | 全局智能助手/监控面板    |
 
 ## 注意事项
 

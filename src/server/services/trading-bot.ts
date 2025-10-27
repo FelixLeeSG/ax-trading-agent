@@ -214,7 +214,9 @@ export class TradingBot {
       if (!orderStatus || 'error' in orderStatus) {
         const errorMsg =
           orderStatus && 'error' in orderStatus ? (orderStatus as any).error : 'Order failed'
-        throw new Error(`Order failed: ${typeof errorMsg === 'string' ? errorMsg : JSON.stringify(errorMsg)}`)
+        throw new Error(
+          `Order failed: ${typeof errorMsg === 'string' ? errorMsg : JSON.stringify(errorMsg)}`
+        )
       }
 
       console.log('  ✓ Entry order placed successfully')
@@ -232,7 +234,12 @@ export class TradingBot {
 
       // 10. Set take-profit and stop-loss if provided
       if (params.takeProfitPrice || params.stopLossPrice) {
-        await this.setStopOrders(params.symbol, position.size, params.takeProfitPrice, params.stopLossPrice)
+        await this.setStopOrders(
+          params.symbol,
+          position.size,
+          params.takeProfitPrice,
+          params.stopLossPrice
+        )
       }
 
       return position
@@ -318,7 +325,9 @@ export class TradingBot {
       if (!orderStatus || 'error' in orderStatus) {
         const errorMsg =
           orderStatus && 'error' in orderStatus ? (orderStatus as any).error : 'Close order failed'
-        throw new Error(`Close order failed: ${typeof errorMsg === 'string' ? errorMsg : JSON.stringify(errorMsg)}`)
+        throw new Error(
+          `Close order failed: ${typeof errorMsg === 'string' ? errorMsg : JSON.stringify(errorMsg)}`
+        )
       }
 
       console.log(`  ✓ Position closed successfully`)
@@ -361,7 +370,9 @@ export class TradingBot {
             : parseFloat(String(pos.position.leverage.value)),
         unrealizedPnl: parseFloat(pos.position.unrealizedPnl),
         marginUsed: parseFloat(pos.position.marginUsed),
-        liquidationPrice: pos.position.liquidationPx ? parseFloat(pos.position.liquidationPx) : null,
+        liquidationPrice: pos.position.liquidationPx
+          ? parseFloat(pos.position.liquidationPx)
+          : null,
       }
     } catch (error) {
       console.error('Failed to get position:', error)
@@ -393,7 +404,9 @@ export class TradingBot {
                 : parseFloat(String(p.position.leverage.value)),
             unrealizedPnl: parseFloat(p.position.unrealizedPnl),
             marginUsed: parseFloat(p.position.marginUsed),
-            liquidationPrice: p.position.liquidationPx ? parseFloat(p.position.liquidationPx) : null,
+            liquidationPrice: p.position.liquidationPx
+              ? parseFloat(p.position.liquidationPx)
+              : null,
           }
         })
 

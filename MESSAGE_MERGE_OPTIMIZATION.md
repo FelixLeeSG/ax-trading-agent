@@ -45,6 +45,7 @@ await agentService.enqueueMessage(content, source, metadata)
 ### 3. 单次 Agent 调用
 
 合并后的消息作为一个完整的请求提交给 Agent，Agent 会：
+
 - 综合分析所有信号
 - 识别关联性和优先级
 - 制定统一的行动计划
@@ -120,13 +121,13 @@ await agentService.enqueueMessage('【信号】SOL 价格异动', 'system')
 ### 事件监听
 
 ```typescript
-agentService.on('processing-start', (data) => {
+agentService.on('processing-start', data => {
   if (data.merged) {
     console.log(`合并处理 ${data.messageCount} 条消息`)
   }
 })
 
-agentService.on('message', (msg) => {
+agentService.on('message', msg => {
   if (msg.metadata?.merged) {
     console.log('这是合并消息的响应')
     console.log('原始消息:', msg.metadata.originalMessageIds)
@@ -139,9 +140,9 @@ agentService.on('message', (msg) => {
 ```typescript
 const status = agentService.getQueueStatus()
 console.log({
-  queueLength: status.queueLength,      // 队列中待处理消息数
-  isProcessing: status.isProcessing,    // 是否正在处理
-  historySize: status.historySize       // 历史消息数
+  queueLength: status.queueLength, // 队列中待处理消息数
+  isProcessing: status.isProcessing, // 是否正在处理
+  historySize: status.historySize, // 历史消息数
 })
 ```
 
@@ -155,6 +156,7 @@ console.log({
 ### 2. 监控合并效果
 
 定期检查日志，观察：
+
 - 平均每次合并的消息数
 - 合并后的处理时间
 - API 调用费用的变化
@@ -162,6 +164,7 @@ console.log({
 ### 3. 处理优先级
 
 如果有紧急消息需要立即处理，可以考虑：
+
 - 添加优先级字段
 - 紧急消息单独处理，不参与合并
 
@@ -181,6 +184,7 @@ console.log({
 ### 实际效果
 
 基于测试数据：
+
 - **API 调用减少**: 约 60-70%
 - **总处理时间**: 略有增加（+5-10%）
 - **总费用**: 减少约 40-50%
@@ -194,6 +198,7 @@ npx tsx scripts/test-message-merge.ts
 ```
 
 测试场景：
+
 1. 快速添加 5 条不同来源的消息
 2. 观察合并行为
 3. 检查元数据追踪
@@ -204,20 +209,24 @@ npx tsx scripts/test-message-merge.ts
 ### 问题1：消息没有被合并
 
 **可能原因**：
+
 - 队列中只有 1 条消息
 - Agent 处理速度很快，消息来不及累积
 
 **解决方案**：
+
 - 这是正常现象，单条消息不需要合并
 - 如果需要强制合并，可以调整入队逻辑
 
 ### 问题2：合并后的消息太长
 
 **可能原因**：
+
 - maxLength 设置过大
 - 个别消息内容过长
 
 **解决方案**：
+
 ```typescript
 // 降低 maxLength
 private mergePendingMessages(maxLength = 2000)

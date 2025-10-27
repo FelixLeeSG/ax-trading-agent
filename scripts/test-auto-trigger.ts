@@ -23,7 +23,7 @@ async function testAutoTrigger() {
   // 3. 监听事件
   console.log('👂 Listening for events...\n')
 
-  persistentAgent.on('message-enqueued', (message) => {
+  persistentAgent.on('message-enqueued', message => {
     console.log('📥 Message Enqueued:', {
       id: message.id,
       source: message.source,
@@ -32,18 +32,18 @@ async function testAutoTrigger() {
     })
   })
 
-  persistentAgent.on('message', (message) => {
+  persistentAgent.on('message', message => {
     console.log(`📨 Message [${message.role}]:`, message.content.substring(0, 100) + '...')
   })
 
-  persistentAgent.on('chunk', (data) => {
+  persistentAgent.on('chunk', data => {
     // 只显示第一个chunk
     if (data.chunk && !data.chunk.includes('...')) {
       process.stdout.write('.')
     }
   })
 
-  persistentAgent.on('complete', (data) => {
+  persistentAgent.on('complete', data => {
     console.log('\n✅ Response Complete:', {
       messageId: data.messageId,
       contentLength: data.response.content.length,
@@ -51,14 +51,14 @@ async function testAutoTrigger() {
     })
   })
 
-  persistentAgent.on('tool-call', (data) => {
+  persistentAgent.on('tool-call', data => {
     console.log('🔧 Tool Call:', {
       toolId: data.toolCall.toolId,
       summary: data.toolCall.metadata?.summary || 'No summary',
     })
   })
 
-  persistentAgent.on('error', (error) => {
+  persistentAgent.on('error', error => {
     console.error('❌ Error:', error)
   })
 

@@ -31,8 +31,8 @@
 在 `PersistentAgentService` 中可配置的参数：
 
 ```typescript
-autoTriggerCheckInterval = 30000  // 检查间隔：30 秒
-inactivityThreshold = 120000      // 不活跃阈值：2 分钟 (120 秒)
+autoTriggerCheckInterval = 30000 // 检查间隔：30 秒
+inactivityThreshold = 120000 // 不活跃阈值：2 分钟 (120 秒)
 ```
 
 ## 生成的消息格式
@@ -84,6 +84,7 @@ npx tsx scripts/test-auto-trigger.ts
 ```
 
 测试脚本会：
+
 1. 显示初始状态
 2. 每 10 秒更新一次状态
 3. 在 2 分钟后观察自动调起
@@ -106,17 +107,17 @@ npx tsx scripts/test-auto-trigger.ts
 
 ```typescript
 // 消息入队
-persistentAgent.on('message-enqueued', (message) => {
+persistentAgent.on('message-enqueued', message => {
   console.log('Auto-triggered message:', message.metadata.autoTriggered)
 })
 
 // 消息处理
-persistentAgent.on('message', (message) => {
+persistentAgent.on('message', message => {
   console.log('Processing:', message.content)
 })
 
 // 处理完成
-persistentAgent.on('complete', (data) => {
+persistentAgent.on('complete', data => {
   console.log('Response complete:', data.response)
 })
 ```

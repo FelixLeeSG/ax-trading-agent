@@ -76,14 +76,16 @@ async function test() {
       maxTradeSize: memory.tradingParameters.maxTradeSize,
     })
 
-    const isCorrect = memory.tradingParameters.minSignalConfidence === 40 && memory.tradingParameters.maxTradeSize === 250
+    const isCorrect =
+      memory.tradingParameters.minSignalConfidence === 40 &&
+      memory.tradingParameters.maxTradeSize === 250
 
     if (isCorrect) {
       console.log('\n✅✅✅ All E2E tests passed! ✅✅✅')
       console.log('\n🎉 交易参数工具已修复，可以正常使用！')
       process.exit(0)
     } else {
-      console.log('\n❌ Values don\'t match expected')
+      console.log("\n❌ Values don't match expected")
       process.exit(1)
     }
   } catch (error) {

@@ -46,30 +46,15 @@ async function testMessageMerge() {
   // 快速添加多条消息到队列（模拟累积的信号）
   console.log('📤 快速添加5条消息到队列...\n')
 
-  await agentService.enqueueMessage(
-    '请检查一下 BTC 的当前价格',
-    'user'
-  )
+  await agentService.enqueueMessage('请检查一下 BTC 的当前价格', 'user')
 
-  await agentService.enqueueMessage(
-    '【市场信号】ETH 价格突破关键阻力位',
-    'system'
-  )
+  await agentService.enqueueMessage('【市场信号】ETH 价格突破关键阻力位', 'system')
 
-  await agentService.enqueueMessage(
-    '【市场信号】SOL 成交量异常放大',
-    'system'
-  )
+  await agentService.enqueueMessage('【市场信号】SOL 成交量异常放大', 'system')
 
-  await agentService.enqueueMessage(
-    '我想知道现在有哪些持仓',
-    'user'
-  )
+  await agentService.enqueueMessage('我想知道现在有哪些持仓', 'user')
 
-  await agentService.enqueueMessage(
-    '【市场信号】BTC 出现大额转账',
-    'trading-bot'
-  )
+  await agentService.enqueueMessage('【市场信号】BTC 出现大额转账', 'trading-bot')
 
   // 检查队列状态
   const status = agentService.getQueueStatus()

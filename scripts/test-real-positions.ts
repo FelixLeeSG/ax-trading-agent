@@ -49,14 +49,10 @@ async function testRealPositions() {
     console.log(`  - Internal active strategies: ${internalStrategies.length}`)
 
     if (realPositions.totalPositions !== internalStrategies.length) {
-      console.log(
-        `\n⚠️  WARNING: Mismatch detected!`
-      )
+      console.log(`\n⚠️  WARNING: Mismatch detected!`)
       console.log(`  - Real positions on exchange: ${realPositions.totalPositions}`)
       console.log(`  - Internal tracked strategies: ${internalStrategies.length}`)
-      console.log(
-        `\n  This is why we need get_real_positions - it shows the truth!`
-      )
+      console.log(`\n  This is why we need get_real_positions - it shows the truth!`)
     } else {
       console.log(`\n✅ Internal and external positions are in sync`)
     }

@@ -14,9 +14,15 @@ async function checkAutoTrigger() {
   console.log('─────────────────────────────────────')
   console.log(`✓ 是否启用: ${status.enabled ? '是' : '否'}`)
   console.log(`✓ 上次活动时间: ${status.lastActivityTime.toISOString()}`)
-  console.log(`✓ 距离上次活动: ${Math.floor(status.timeSinceLastActivity / 1000)}秒 (${Math.floor(status.timeSinceLastActivity / 60000)}分钟)`)
-  console.log(`✓ 触发阈值: ${Math.floor(status.inactivityThreshold / 1000)}秒 (${Math.floor(status.inactivityThreshold / 60000)}分钟)`)
-  console.log(`✓ 距离下次触发: ${Math.floor(status.willTriggerIn / 1000)}秒 (${Math.floor(status.willTriggerIn / 60000)}分钟)`)
+  console.log(
+    `✓ 距离上次活动: ${Math.floor(status.timeSinceLastActivity / 1000)}秒 (${Math.floor(status.timeSinceLastActivity / 60000)}分钟)`
+  )
+  console.log(
+    `✓ 触发阈值: ${Math.floor(status.inactivityThreshold / 1000)}秒 (${Math.floor(status.inactivityThreshold / 60000)}分钟)`
+  )
+  console.log(
+    `✓ 距离下次触发: ${Math.floor(status.willTriggerIn / 1000)}秒 (${Math.floor(status.willTriggerIn / 60000)}分钟)`
+  )
   console.log('─────────────────────────────────────\n')
 
   // 分析

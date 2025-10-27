@@ -5,7 +5,10 @@ import { getScheduler } from './services/market-signal/scheduler.service'
 import { marketSignalAgentIntegration } from './services/market-signal/agent-integration'
 import { initWorkingMemoryTable } from './mastra/utils/working-memory-simple'
 import { RealtimeMonitorService } from './services/realtime-monitor.service'
-import { PositionAgentIntegration, getPositionAlertConfigFromEnv } from './services/position-agent-integration'
+import {
+  PositionAgentIntegration,
+  getPositionAlertConfigFromEnv,
+} from './services/position-agent-integration'
 import { InfoClient, HttpTransport } from '@nktkas/hyperliquid'
 
 export async function server() {
@@ -33,8 +36,11 @@ export async function server() {
     const scheduler = getScheduler({
       coinGeckoApiKey: process.env.COINGECKO_API_KEY,
       scanInterval: process.env.SIGNAL_SCAN_CRON || '* * * * *', // 默认每分钟
-      monitoredSymbols:
-        process.env.SIGNAL_MONITORED_SYMBOLS?.split(',') || ['bitcoin', 'ethereum', 'solana'],
+      monitoredSymbols: process.env.SIGNAL_MONITORED_SYMBOLS?.split(',') || [
+        'bitcoin',
+        'ethereum',
+        'solana',
+      ],
     })
 
     // 监听信号事件
@@ -93,9 +99,12 @@ export async function server() {
       console.log('✅ Position agent integration initialized')
 
       // 定期清理过期警告（每小时）
-      setInterval(() => {
-        positionIntegration.cleanupOldAlerts()
-      }, 60 * 60 * 1000)
+      setInterval(
+        () => {
+          positionIntegration.cleanupOldAlerts()
+        },
+        60 * 60 * 1000
+      )
     }
   } catch (error) {
     console.error('❌ Failed to start realtime monitoring:', error)

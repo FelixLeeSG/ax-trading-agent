@@ -56,6 +56,7 @@ turso db tokens create ax-trading-prod
 > **💡 智能数据库路径管理**
 >
 > 项目已内置智能数据库路径检测：
+>
 > - **构建时**：自动检测 `/data` 目录不存在，降级使用 `local.db`（临时数据库）
 > - **运行时**：`/data` 目录可用，自动使用配置的 `/data/production.db`
 >
@@ -113,12 +114,14 @@ SIGNAL_SUMMARY_INTERVAL=120
 ### 4. 触发部署
 
 保存环境变量后：
+
 1. Railway 会自动重新部署
 2. 或者你可以在 **Deployments** 标签中手动触发部署
 
 ### 5. 获取访问 URL
 
 部署成功后：
+
 1. 进入 **Settings** 标签
 2. 找到 **Domains** 部分
 3. 点击 **Generate Domain** 生成一个公网访问地址
@@ -151,6 +154,7 @@ Railway 已经自动配置了 GitHub 集成：
 由于数据库存储在 Volume 中，你可以通过以下方式访问：
 
 1. 使用 Railway CLI：
+
    ```bash
    # 安装 Railway CLI
    npm i -g @railway/cli
@@ -229,6 +233,7 @@ turso db backup ax-trading-prod
 ### 配置健康检查
 
 已在 `railway.toml` 中配置：
+
 ```toml
 [deploy]
 healthcheckPath = "/"
@@ -246,6 +251,7 @@ Railway 会定期检查应用健康状态，如果失败会自动重启。
 ### 2. 构建失败
 
 检查：
+
 - `nixpacks.toml` 配置是否正确
 - Node 版本是否兼容（使用 Node 20）
 - pnpm lockfile 是否存在
@@ -253,6 +259,7 @@ Railway 会定期检查应用健康状态，如果失败会自动重启。
 ### 3. 应用启动失败
 
 检查：
+
 - 所有必需的环境变量是否已设置
 - 端口配置（Railway 会自动设置 `PORT` 环境变量）
 - 在日志中查看错误信息
@@ -260,6 +267,7 @@ Railway 会定期检查应用健康状态，如果失败会自动重启。
 ### 4. Volume 数据丢失
 
 Volume 数据是持久化的，但注意：
+
 - 删除 Volume 会永久删除数据
 - 如果服务删除但 Volume 未删除，数据仍然保留
 - 建议定期备份重要数据
@@ -267,11 +275,13 @@ Volume 数据是持久化的，但注意：
 ## 成本估算
 
 Railway 定价：
+
 - **免费计划**：$5 免费额度/月
 - **Developer 计划**：$5/月 起步
 - **Team 计划**：$20/月 起步
 
 估算成本（小型项目）：
+
 - 基础服务：~$5-10/月
 - Volume 存储（1GB）：~$0.25/月
 - 总计：~$5-10/月（在免费额度内）
@@ -286,12 +296,14 @@ Railway 定价：
 ## 相关链接
 
 ### 项目文档
+
 - [数据库持久化指南](./DATABASE_PERSISTENCE_GUIDE.md)
 - [部署检查清单](./DEPLOYMENT_CHECKLIST.md)
 - [部署修复记录](./DEPLOYMENT_FIXES.md)
 - [部署验证报告](./DEPLOYMENT_VERIFICATION.md)
 
 ### 外部文档
+
 - [Railway 文档](https://docs.railway.app)
 - [Railway CLI](https://docs.railway.app/develop/cli)
 - [Nixpacks 文档](https://nixpacks.com)

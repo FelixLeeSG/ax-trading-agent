@@ -1,5 +1,6 @@
 export { ChatContainer } from './ChatContainer'
 export { ToolCallCard } from './ToolCallCard'
+export { MarkdownContent } from './MarkdownContent'
 export {
   ModernChatContainer,
   ChatHeader,

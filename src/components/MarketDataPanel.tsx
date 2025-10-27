@@ -69,7 +69,10 @@ export function MarketDataPanel({
             <div className="col-span-3 py-4 text-center text-sm text-gray-500">暂无数据</div>
           ) : (
             marketPrices.map(market => (
-              <div key={market.symbol} className="rounded-lg bg-gray-100/50 p-3 transition-all hover:bg-gray-100 dark:bg-gray-800/30 dark:hover:bg-gray-800/50">
+              <div
+                key={market.symbol}
+                className="rounded-lg bg-gray-100/50 p-3 transition-all hover:bg-gray-100 dark:bg-gray-800/30 dark:hover:bg-gray-800/50"
+              >
                 <div className="text-xs font-medium text-gray-600 dark:text-gray-400">
                   {market.symbol}
                 </div>

@@ -1,6 +1,7 @@
 'use client'
 
 import { ReactNode } from 'react'
+import { MarkdownContent } from './MarkdownContent'
 
 interface ModernChatContainerProps {
   children: ReactNode
@@ -9,7 +10,9 @@ interface ModernChatContainerProps {
 
 export function ModernChatContainer({ children, className = '' }: ModernChatContainerProps) {
   return (
-    <div className={`flex h-screen flex-col bg-gradient-to-br from-gray-50 via-white to-gray-50 ${className}`}>
+    <div
+      className={`flex h-screen flex-col bg-gradient-to-br from-gray-50 via-white to-gray-50 ${className}`}
+    >
       {children}
     </div>
   )
@@ -25,16 +28,16 @@ interface ChatHeaderProps {
 
 export function ChatHeader({ title, subtitle, icon, actions, statusBar }: ChatHeaderProps) {
   return (
-    <header className="sticky top-0 z-10 backdrop-blur-xl bg-white/80 border-b border-gray-200/50 shadow-sm">
+    <header className="sticky top-0 z-10 border-b border-gray-200/50 bg-white/80 shadow-sm backdrop-blur-xl">
       <div className="px-6 py-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             {icon && <span className="text-3xl">{icon}</span>}
             <div>
-              <h1 className="text-2xl font-bold bg-gradient-to-r from-gray-900 to-gray-600 bg-clip-text text-transparent">
+              <h1 className="bg-gradient-to-r from-gray-900 to-gray-600 bg-clip-text text-2xl font-bold text-transparent">
                 {title}
               </h1>
-              {subtitle && <p className="text-sm text-gray-500 mt-0.5">{subtitle}</p>}
+              {subtitle && <p className="mt-0.5 text-sm text-gray-500">{subtitle}</p>}
             </div>
           </div>
           {actions && <div className="flex gap-2">{actions}</div>}
@@ -54,11 +57,9 @@ interface MessageContainerProps {
 export function MessageContainer({ children, emptyState, isEmpty }: MessageContainerProps) {
   return (
     <div className="flex-1 overflow-y-auto px-4 py-6">
-      <div className="max-w-4xl mx-auto">
+      <div className="mx-auto max-w-4xl">
         {isEmpty && emptyState ? (
-          <div className="flex h-full items-center justify-center min-h-[400px]">
-            {emptyState}
-          </div>
+          <div className="flex h-full min-h-[400px] items-center justify-center">{emptyState}</div>
         ) : (
           <div className="space-y-6">{children}</div>
         )}
@@ -91,10 +92,10 @@ export function MessageBubble({
   const displayAvatar = avatar || defaultAvatar
 
   return (
-    <div className={`flex gap-4 group ${isUser ? 'flex-row-reverse' : 'flex-row'}`}>
+    <div className={`group flex gap-4 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}>
       {/* Avatar */}
       <div
-        className={`flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center text-xl shadow-md ${
+        className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full text-xl shadow-md ${
           isUser
             ? 'bg-gradient-to-br from-blue-500 to-blue-600'
             : isSystem
@@ -106,9 +107,9 @@ export function MessageBubble({
       </div>
 
       {/* Message Content */}
-      <div className={`flex-1 min-w-0 ${isUser ? 'items-end' : 'items-start'} flex flex-col`}>
+      <div className={`min-w-0 flex-1 ${isUser ? 'items-end' : 'items-start'} flex flex-col`}>
         {/* Sender Name & Time */}
-        <div className={`flex items-center gap-2 mb-1 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}>
+        <div className={`mb-1 flex items-center gap-2 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}>
           <span className="text-xs font-semibold text-gray-700">
             {isUser ? 'You' : isSystem ? 'System' : 'AI Assistant'}
           </span>
@@ -117,20 +118,23 @@ export function MessageBubble({
 
         {/* Message Bubble */}
         <div
-          className={`rounded-2xl px-4 py-3 max-w-[85%] shadow-sm ${
+          className={`max-w-[85%] rounded-2xl px-4 py-3 shadow-sm ${
             isUser
-              ? 'bg-gradient-to-br from-blue-500 to-blue-600 text-white rounded-tr-sm'
+              ? 'rounded-tr-sm bg-gradient-to-br from-blue-500 to-blue-600 text-white'
               : isSystem
-                ? 'bg-gradient-to-br from-amber-50 to-amber-100 text-amber-900 border border-amber-200 rounded-tl-sm'
-                : 'bg-white text-gray-800 border border-gray-200 rounded-tl-sm'
+                ? 'rounded-tl-sm border border-amber-200 bg-gradient-to-br from-amber-50 to-amber-100 text-amber-900'
+                : 'rounded-tl-sm border border-gray-200 bg-white text-gray-800'
           }`}
         >
-          <p className="whitespace-pre-wrap text-sm leading-relaxed">
-            {content}
+          <div className="text-sm leading-relaxed">
+            <MarkdownContent
+              content={content}
+              className={isUser ? 'text-white' : isSystem ? 'text-amber-900' : 'text-gray-800'}
+            />
             {isStreaming && (
-              <span className="ml-1 inline-block w-2 h-4 bg-current animate-pulse rounded-sm" />
+              <span className="ml-1 inline-block h-4 w-2 animate-pulse rounded-sm bg-current" />
             )}
-          </p>
+          </div>
 
           {/* Additional Content (like tool calls, metadata) */}
           {children && <div className="mt-3">{children}</div>}
@@ -167,9 +171,9 @@ export function ChatInput({
   }
 
   return (
-    <div className="sticky bottom-0 bg-gradient-to-t from-white via-white to-transparent pt-4 pb-6 px-6">
-      <div className="max-w-4xl mx-auto">
-        <div className="flex gap-3 items-end bg-white rounded-2xl shadow-lg border border-gray-200 p-2">
+    <div className="sticky bottom-0 bg-gradient-to-t from-white via-white to-transparent px-6 pt-4 pb-6">
+      <div className="mx-auto max-w-4xl">
+        <div className="flex items-end gap-3 rounded-2xl border border-gray-200 bg-white p-2 shadow-lg">
           <textarea
             value={value}
             onChange={e => onChange(e.target.value)}
@@ -177,18 +181,18 @@ export function ChatInput({
             placeholder={placeholder}
             disabled={disabled || isLoading}
             rows={1}
-            className="flex-1 resize-none px-4 py-3 bg-transparent focus:outline-none text-gray-800 placeholder-gray-400 max-h-32"
+            className="max-h-32 flex-1 resize-none bg-transparent px-4 py-3 text-gray-800 placeholder-gray-400 focus:outline-none"
             style={{ minHeight: '44px' }}
           />
           <button
             onClick={onSubmit}
             disabled={!value.trim() || disabled || isLoading}
-            className="flex-shrink-0 w-10 h-10 rounded-xl bg-gradient-to-r from-blue-500 to-blue-600 text-white flex items-center justify-center shadow-md hover:shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none"
+            className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-md transition-all hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
           >
             {isLoading ? (
-              <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+              <div className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
             ) : (
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -199,7 +203,7 @@ export function ChatInput({
             )}
           </button>
         </div>
-        {hint && <p className="mt-2 text-xs text-gray-400 text-center">{hint}</p>}
+        {hint && <p className="mt-2 text-center text-xs text-gray-400">{hint}</p>}
       </div>
     </div>
   )
@@ -229,7 +233,7 @@ export function StatusBadge({
 
   return (
     <div
-      className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium ${variants[variant]}`}
+      className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium ${variants[variant]}`}
     >
       {icon && <span className={isAnimated ? 'animate-pulse' : ''}>{icon}</span>}
       <span className="text-gray-600">{label}:</span>

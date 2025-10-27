@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
 import './globals.css'
+import '@/styles/markdown.css'
+import 'highlight.js/styles/github-dark.css'
 import { TRPCProvider } from '@/trpc/react'
 
 const geistSans = Geist({

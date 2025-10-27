@@ -17,6 +17,7 @@ rm -rf node_modules && pnpm install --frozen-lockfile
 ```
 
 **结果**: ✅ 成功
+
 - 安装时间: ~6-10秒
 - 包数量: 832个
 - 依赖完整性: 通过
@@ -31,12 +32,14 @@ pnpm build
 ```
 
 **结果**: ✅ 成功
+
 - 编译时间: ~3-5秒
 - TypeScript 检查: 通过
 - scripts/ 目录正确排除: 是
 - 所有类型错误已修复: 是
 
 **生成的页面**:
+
 ```
 Route (app)
 ├ ○ /                    (Static)
@@ -52,6 +55,7 @@ Route (app)
 ### ✅ 3. Railway 配置文件
 
 #### railway.toml
+
 - ✅ 存在并有效
 - ✅ builder: nixpacks
 - ✅ buildCommand: `pnpm install && pnpm build`
@@ -60,20 +64,23 @@ Route (app)
 - ✅ Volume 挂载路径: `/data`
 
 #### nixpacks.toml
+
 - ✅ 存在并有效
 - ✅ Node.js 版本: 20
 - ✅ 包管理器: pnpm
 - ✅ 构建命令正确
 
 #### .railwayignore
+
 - ✅ 存在
 - ✅ 排除开发文件: node_modules, .next, scripts, tests
-- ✅ 排除本地数据库: *.db, *.db-shm, *.db-wal
-- ✅ 排除文档: *.md
+- ✅ 排除本地数据库: _.db, _.db-shm, \*.db-wal
+- ✅ 排除文档: \*.md
 
 ### ✅ 4. 环境变量配置
 
 #### .env.production.example
+
 - ✅ 存在
 - ✅ 包含所有必需变量:
   - OPENROUTER_API_KEY
@@ -84,10 +91,10 @@ Route (app)
   - TURSO_CONNECTION_URL
   - NODE_ENV
 - ✅ 包含可选变量:
-  - LANGFUSE_* (可选)
+  - LANGFUSE\_\* (可选)
   - MASTRA_CLOUD_ACCESS_TOKEN (可选)
   - COINGECKO_API_KEY (可选)
-  - SIGNAL_* (市场信号配置)
+  - SIGNAL\_\* (市场信号配置)
 
 ### ✅ 5. 完整构建流程模拟
 
@@ -100,6 +107,7 @@ pnpm build
 ```
 
 **结果**: ✅ 成功
+
 - 总时间: ~15-20秒
 - 安装: ✅ 成功 (6.2s)
 - 编译: ✅ 成功 (5.5s)
@@ -109,6 +117,7 @@ pnpm build
 ### ✅ 6. GitHub Actions 工作流
 
 #### ci.yml
+
 - ✅ 存在于 `.github/workflows/ci.yml`
 - ✅ 包含任务:
   - Lint & Format Check
@@ -118,13 +127,15 @@ pnpm build
   - All Checks Passed
 
 #### railway-deploy.yml
+
 - ✅ 存在于 `.github/workflows/railway-deploy.yml`
-- ✅ 触发条件: push to main (排除 *.md)
+- ✅ 触发条件: push to main (排除 \*.md)
 - ✅ 手动触发: workflow_dispatch
 
 ### ✅ 7. 部署文档
 
 #### RAILWAY_DEPLOYMENT.md
+
 - ✅ 存在 (5.2KB)
 - ✅ 包含完整部署步骤
 - ✅ 包含环境变量配置说明
@@ -132,12 +143,14 @@ pnpm build
 - ✅ 包含成本估算
 
 #### DEPLOYMENT_CHECKLIST.md
+
 - ✅ 存在 (3.5KB)
 - ✅ 包含部署前准备清单
 - ✅ 包含部署步骤清单
 - ✅ 包含验证清单
 
 #### DEPLOYMENT_FIXES.md
+
 - ✅ 存在 (4.4KB)
 - ✅ 记录所有修复内容
 - ✅ 记录问题原因和解决方案
@@ -145,6 +158,7 @@ pnpm build
 ### ✅ 8. Package.json 脚本
 
 验证所有必需的 npm 脚本:
+
 - ✅ `dev`: next dev
 - ✅ `build`: next build
 - ✅ `start`: next start
@@ -154,22 +168,27 @@ pnpm build
 ## 修复的问题汇总
 
 ### 1. pnpm-workspace.yaml
+
 - **问题**: 缺少 packages 字段
 - **修复**: 添加 `packages: ["."]`
 
 ### 2. tsconfig.json
+
 - **问题**: scripts/ 目录被包含在编译中
 - **修复**: 更改 include 为只包含 `src/**/*.ts` 和必要文件
 
 ### 3. TypeScript 类型错误
+
 - **问题**: Mastra Tool 参数类型推断失败
 - **修复**: 添加类型断言 `inputParams as Record<string, any>`
 
 ### 4. TypeScript 类型错误
+
 - **问题**: MastraStorage API 缺少类型定义
 - **修复**: 使用 `(storage as any)` 类型断言
 
 ### 5. Next.js 16 Suspense 要求
+
 - **问题**: useSearchParams() 需要 Suspense 边界
 - **修复**: 为 4 个页面添加 Suspense 包装
   - /chat
@@ -180,12 +199,14 @@ pnpm build
 ## 性能指标
 
 ### 构建性能
+
 - **依赖安装**: ~6-10秒
 - **TypeScript 编译**: ~3-5秒
 - **静态页面生成**: <500ms (9 页面)
 - **总构建时间**: ~15-20秒
 
 ### 包大小
+
 - **依赖包数量**: 832
 - **devDependencies**: 17
 - **dependencies**: 27
@@ -206,6 +227,7 @@ pnpm build
 项目已完全准备好部署到 Railway！
 
 1. **提交代码**
+
    ```bash
    git add .
    git commit -m "feat: add Railway deployment configuration"

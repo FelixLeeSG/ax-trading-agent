@@ -146,6 +146,7 @@ Railway 提供自动 GitHub 部署、长期运行服务、数据库持久化和�
 4. 自动部署完成，获取公网 URL
 
 **详细部署指南**:
+
 - [RAILWAY_DEPLOYMENT.md](./RAILWAY_DEPLOYMENT.md) - 完整部署流程
 - [DATABASE_PERSISTENCE_GUIDE.md](./DATABASE_PERSISTENCE_GUIDE.md) - 数据库持久化方案
 - [DEPLOYMENT_CHECKLIST.md](./DEPLOYMENT_CHECKLIST.md) - 部署检查清单

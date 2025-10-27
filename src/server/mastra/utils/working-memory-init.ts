@@ -56,10 +56,7 @@ export async function initializeWorkingMemory(
  * @param threadId - 会话 ID
  * @param resourceId - 用户 ID
  */
-export async function getWorkingMemory(
-  threadId: string,
-  resourceId: string
-): Promise<any> {
+export async function getWorkingMemory(threadId: string, resourceId: string): Promise<any> {
   try {
     console.log('📥 getWorkingMemory called with:', { threadId, resourceId })
     const storage = mastra.getStorage()

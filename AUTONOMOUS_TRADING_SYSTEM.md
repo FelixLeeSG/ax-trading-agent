@@ -46,50 +46,54 @@ Agent 自动分析:
 
 ### 1️⃣ 交易工具 (4个)
 
-| 工具 | 用途 | 参数 |
-|------|------|------|
-| `open_long` | 开多单 | symbol, amountUsdt, leverage, stopLoss, takeProfit |
-| `open_short` | 开空单 | symbol, amountUsdt, leverage, stopLoss, takeProfit |
-| `close_position` | 平仓 | strategyId, closeType, reason |
-| `get_market_data` | 获取市场数据 | symbol (可选) |
+| 工具              | 用途         | 参数                                               |
+| ----------------- | ------------ | -------------------------------------------------- |
+| `open_long`       | 开多单       | symbol, amountUsdt, leverage, stopLoss, takeProfit |
+| `open_short`      | 开空单       | symbol, amountUsdt, leverage, stopLoss, takeProfit |
+| `close_position`  | 平仓         | strategyId, closeType, reason                      |
+| `get_market_data` | 获取市场数据 | symbol (可选)                                      |
 
 ### 2️⃣ 市场信号工具 (4个)
 
-| 工具 | 用途 | 输出 |
-|------|------|------|
-| `get_market_signals` | 获取未处理信号 | 信号列表 (强度、评分、原因) |
-| `get_current_prices` | 获取实时价格 | 价格、24h变化、情绪指数 |
-| `analyze_market_signal` | 深度分析信号 | 结合历史数据的详细分析 |
-| `mark_signal_processed` | 标记信号已处理 | 避免重复处理 |
+| 工具                    | 用途           | 输出                        |
+| ----------------------- | -------------- | --------------------------- |
+| `get_market_signals`    | 获取未处理信号 | 信号列表 (强度、评分、原因) |
+| `get_current_prices`    | 获取实时价格   | 价格、24h变化、情绪指数     |
+| `analyze_market_signal` | 深度分析信号   | 结合历史数据的详细分析      |
+| `mark_signal_processed` | 标记信号已处理 | 避免重复处理                |
 
 ### 3️⃣ 技术分析工具 (3个)
 
-| 工具 | 用途 | 输出 |
-|------|------|------|
-| `get_kline_data` | 获取K线数据 | OHLC数据 (开/高/低/收) |
-| `get_technical_indicators` | 计算技术指标 | RSI, MACD, SMA, EMA, 布林带 |
-| `analyze_technicals` | 完整技术分析 | 趋势、强度、支撑/阻力、建议、置信度 |
+| 工具                       | 用途         | 输出                                |
+| -------------------------- | ------------ | ----------------------------------- |
+| `get_kline_data`           | 获取K线数据  | OHLC数据 (开/高/低/收)              |
+| `get_technical_indicators` | 计算技术指标 | RSI, MACD, SMA, EMA, 布林带         |
+| `analyze_technicals`       | 完整技术分析 | 趋势、强度、支撑/阻力、建议、置信度 |
 
 ## 📊 技术指标说明
 
 ### RSI (相对强弱指标)
+
 - **< 30**: 超卖，潜在买入机会
 - **30-50**: 空头区域
 - **50-70**: 多头区域
 - **> 70**: 超买，注意回调
 
 ### MACD (指数平滑异同移动平均线)
+
 - **金叉** (MACD > Signal): 买入信号
 - **死叉** (MACD < Signal): 卖出信号
 - **柱状图 > 0**: 多头强势
 - **柱状图 < 0**: 空头强势
 
 ### 移动平均线 (SMA/EMA)
+
 - **价格 > SMA20 > SMA50**: 上升趋势
 - **价格 < SMA20 < SMA50**: 下降趋势
 - **价格在 SMA20 附近**: 趋势不明
 
 ### 布林带 (Bollinger Bands)
+
 - **触及上轨**: 超买，可能回调
 - **触及下轨**: 超卖，可能反弹
 - **带宽收窄**: 准备大幅波动
@@ -237,6 +241,7 @@ COINGECKO_API_KEY=
 ### 调整推送频率
 
 **更激进 (更多信号)**:
+
 ```bash
 SIGNAL_MIN_STRENGTH=medium
 SIGNAL_MIN_SCORE=50
@@ -244,6 +249,7 @@ SIGNAL_PUSH_COOLDOWN=30
 ```
 
 **更保守 (只要高质量)**:
+
 ```bash
 SIGNAL_MIN_STRENGTH=high
 SIGNAL_MIN_SCORE=80
@@ -251,6 +257,7 @@ SIGNAL_PUSH_COOLDOWN=120
 ```
 
 **完全关闭推送 (仅手动查询)**:
+
 ```bash
 SIGNAL_PUSH_ENABLED=false
 SIGNAL_SUMMARY_ENABLED=false
@@ -265,6 +272,7 @@ npx tsx scripts/test-technical-analysis.ts
 ```
 
 验证:
+
 - K线数据获取
 - 技术指标计算 (RSI, MACD, MA, BB)
 - 价格行为分析
@@ -277,6 +285,7 @@ npx tsx scripts/test-agent-integration.ts
 ```
 
 验证:
+
 - 信号检测
 - 推送到 Agent
 - Agent 消息队列
@@ -305,6 +314,7 @@ http://localhost:3000/persistent-agent
 ```
 
 在这里可以看到:
+
 - Agent 收到的信号推送
 - Agent 的分析过程
 - Agent 的交易决策
@@ -338,40 +348,51 @@ http://localhost:3000/persistent-agent
 ## ❓ FAQ
 
 ### Q: Agent 会自动交易吗？
+
 A: 是的，当收到高强度信号且满足所有风险条件时，Agent 会自动执行交易。
 
 ### Q: 我可以阻止某些交易吗？
+
 A: 可以通过调整配置来控制:
-  - 提高 `SIGNAL_MIN_SCORE` 要求更高评分
-  - 设置 `SIGNAL_PUSH_ENABLED=false` 关闭自动推送
-  - 降低总仓位上限
+
+- 提高 `SIGNAL_MIN_SCORE` 要求更高评分
+- 设置 `SIGNAL_PUSH_ENABLED=false` 关闭自动推送
+- 降低总仓位上限
 
 ### Q: Agent 会亏光我的钱吗？
+
 A: 有严格的风险控制:
-  - 总仓位上限 $1000
-  - 单笔最多 $100
-  - 强制止损
-  - 无杠杆
+
+- 总仓位上限 $1000
+- 单笔最多 $100
+- 强制止损
+- 无杠杆
 
 ### Q: 如何提高交易成功率？
+
 A:
-  - 提高技术分析置信度要求 (改Agent instructions)
-  - 只交易 `SIGNAL_MIN_STRENGTH=high` 信号
-  - 提高 `SIGNAL_MIN_SCORE` 到 80+
-  - 关注市场情绪 (避免极端贪婪时买入)
+
+- 提高技术分析置信度要求 (改Agent instructions)
+- 只交易 `SIGNAL_MIN_STRENGTH=high` 信号
+- 提高 `SIGNAL_MIN_SCORE` 到 80+
+- 关注市场情绪 (避免极端贪婪时买入)
 
 ### Q: Agent 会同时开多个仓位吗？
+
 A: 会，但有限制:
-  - 同一币种最多 1 个持仓
-  - 总仓位不超过 $1000
-  - 每个仓位独立设置 SL/TP
+
+- 同一币种最多 1 个持仓
+- 总仓位不超过 $1000
+- 每个仓位独立设置 SL/TP
 
 ### Q: 技术分析准确吗？
+
 A: 技术分析是辅助工具，不是预测未来。系统会:
-  - 结合多个指标 (RSI, MACD, MA, BB)
-  - 计算置信度
-  - 只在高置信度时交易
-  - 但市场总有不确定性
+
+- 结合多个指标 (RSI, MACD, MA, BB)
+- 计算置信度
+- 只在高置信度时交易
+- 但市场总有不确定性
 
 ## 🎯 最佳实践
 

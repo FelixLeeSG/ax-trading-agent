@@ -79,7 +79,10 @@ export class HyperliquidSignalProvider {
   /**
    * 检测价格突变
    */
-  private async detectPriceSpike(symbol: string, allMids: Record<string, string>): Promise<MarketSignal | null> {
+  private async detectPriceSpike(
+    symbol: string,
+    allMids: Record<string, string>
+  ): Promise<MarketSignal | null> {
     try {
       const priceStr = allMids[symbol]
       if (!priceStr) return null
@@ -174,11 +177,7 @@ export class HyperliquidSignalProvider {
   /**
    * 添加到历史记录
    */
-  private addToHistory<T>(
-    historyMap: Map<string, T[]>,
-    symbol: string,
-    data: T
-  ) {
+  private addToHistory<T>(historyMap: Map<string, T[]>, symbol: string, data: T) {
     if (!historyMap.has(symbol)) {
       historyMap.set(symbol, [])
     }

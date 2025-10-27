@@ -76,7 +76,9 @@ export function ChatContainer({
             style={{
               backgroundColor: currentTheme.backgroundColor,
             }}
-            typingIndicator={showTypingIndicator ? <TypingIndicator content="AI正在思考..." /> : undefined}
+            typingIndicator={
+              showTypingIndicator ? <TypingIndicator content="AI正在思考..." /> : undefined
+            }
           >
             {messages.length === 0 && emptyStateContent ? (
               <div
@@ -128,7 +130,8 @@ export function ChatContainer({
                         borderRadius: '0.75rem',
                         maxWidth: '80%',
                         boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
-                        border: msg.role !== 'user' ? `1px solid ${currentTheme.borderColor}` : 'none',
+                        border:
+                          msg.role !== 'user' ? `1px solid ${currentTheme.borderColor}` : 'none',
                       }}
                     >
                       {/* 消息内容 */}
@@ -161,7 +164,14 @@ export function ChatContainer({
 
                       {/* 工具调用 */}
                       {msg.toolCalls && msg.toolCalls.length > 0 && (
-                        <div style={{ marginTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                        <div
+                          style={{
+                            marginTop: '0.75rem',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '0.5rem',
+                          }}
+                        >
                           {msg.toolCalls.map(toolCall => (
                             <ToolCallCard key={toolCall.id} toolCall={toolCall} />
                           ))}

@@ -226,9 +226,7 @@ export class PersistentAgentService extends EventEmitter {
       }
     }
 
-    console.log(
-      `📦 Merged ${messagesToMerge.length} messages (total length: ${totalLength} chars)`
-    )
+    console.log(`📦 Merged ${messagesToMerge.length} messages (total length: ${totalLength} chars)`)
     return messagesToMerge
   }
 
@@ -981,7 +979,10 @@ export class PersistentAgentService extends EventEmitter {
 本轮：
 ${recentMessages.map(msg => `[${msg.role}]:${msg.content.substring(0, 100)}`).join('\n')}
 
-工具：${recentMessages.filter(m => m.toolCalls?.length).flatMap(m => m.toolCalls?.map(tc => tc.metadata?.summary || tc.toolId)).join(',')}`
+工具：${recentMessages
+        .filter(m => m.toolCalls?.length)
+        .flatMap(m => m.toolCalls?.map(tc => tc.metadata?.summary || tc.toolId))
+        .join(',')}`
 
       // 使用 Agent 生成总结（不使用 stream，直接获取结果）
       const summaryResponse = await this.agent.generate(summaryPrompt.trim(), {
@@ -1246,7 +1247,8 @@ ${signalsSummary}
       if (highSignals.length > 0) {
         lines.push(`\n🔥 高强度信号 (${highSignals.length}个)：`)
         highSignals.slice(0, 3).forEach(signal => {
-          const actionEmoji = signal.action === 'buy' ? '🟢' : signal.action === 'sell' ? '🔴' : '⚪️'
+          const actionEmoji =
+            signal.action === 'buy' ? '🟢' : signal.action === 'sell' ? '🔴' : '⚪️'
           lines.push(`${actionEmoji} ${signal.symbol} - ${signal.reason}`)
         })
       }

@@ -3,6 +3,7 @@
 import { ReactNode, useRef, useState, useEffect, useCallback } from 'react'
 import { cn } from '@/lib/utils'
 import { Send, Loader2 } from 'lucide-react'
+import { MarkdownContent } from './MarkdownContent'
 
 interface ChatContainerProps {
   children: ReactNode
@@ -31,7 +32,9 @@ export function ChatHeader({ title, subtitle, actions, statusBar }: ChatHeaderPr
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100">{title}</h1>
-            {subtitle && <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">{subtitle}</p>}
+            {subtitle && (
+              <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">{subtitle}</p>
+            )}
           </div>
           {actions && <div className="flex gap-2">{actions}</div>}
         </div>
@@ -48,7 +51,12 @@ interface MessageContainerProps {
   messageCount?: number
 }
 
-export function MessageContainer({ children, emptyState, isEmpty, messageCount = 0 }: MessageContainerProps) {
+export function MessageContainer({
+  children,
+  emptyState,
+  isEmpty,
+  messageCount = 0,
+}: MessageContainerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const [isAtBottom, setIsAtBottom] = useState(true)
@@ -72,7 +80,7 @@ export function MessageContainer({ children, emptyState, isEmpty, messageCount =
 
     containerRef.current.scrollTo({
       top: containerRef.current.scrollHeight,
-      behavior: smooth ? 'smooth' : 'auto'
+      behavior: smooth ? 'smooth' : 'auto',
     })
     setNewMessageCount(0)
   }, [])
@@ -157,26 +165,21 @@ export function MessageContainer({ children, emptyState, isEmpty, messageCount =
   return (
     <div ref={containerRef} className="relative flex-1 overflow-y-auto">
       {isEmpty && emptyState ? (
-        <div className="flex h-full items-center justify-center px-4">
-          {emptyState}
-        </div>
+        <div className="flex h-full items-center justify-center px-4">{emptyState}</div>
       ) : (
-        <div ref={contentRef} className="mx-auto max-w-4xl px-6 py-6 space-y-6">{children}</div>
+        <div ref={contentRef} className="mx-auto max-w-4xl space-y-6 px-6 py-6">
+          {children}
+        </div>
       )}
 
       {/* 新消息提示气泡 */}
       {newMessageCount > 0 && (
         <button
           onClick={() => scrollToBottom(true)}
-          className="fixed bottom-24 left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-full bg-gray-900 px-4 py-2 text-sm font-medium text-white shadow-lg transition-all hover:bg-gray-800 hover:shadow-xl dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-gray-200"
+          className="fixed bottom-24 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-gray-900 px-4 py-2 text-sm font-medium text-white shadow-lg transition-all hover:bg-gray-800 hover:shadow-xl dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-gray-200"
         >
           <span>{newMessageCount} 条新消息</span>
-          <svg
-            className="h-4 w-4"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
+          <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -218,13 +221,15 @@ export function MessageBubble({
         <div className="flex max-w-[80%] flex-col items-end gap-1">
           {/* 时间戳 */}
           <div className="flex items-center gap-2 px-1">
-            <span className="text-xs text-gray-400 dark:text-gray-500">{date.toLocaleTimeString()}</span>
+            <span className="text-xs text-gray-400 dark:text-gray-500">
+              {date.toLocaleTimeString()}
+            </span>
             <span className="text-xs font-medium text-gray-600 dark:text-gray-400">You</span>
           </div>
 
           {/* 消息气泡 */}
           <div className="rounded-2xl bg-gray-900 px-3.5 py-2.5 text-[13px] text-white shadow-sm dark:bg-gray-100 dark:text-gray-900">
-            <div className="whitespace-pre-wrap leading-relaxed">{content}</div>
+            <MarkdownContent content={content} className="text-white dark:text-gray-900" />
           </div>
         </div>
       </div>
@@ -237,9 +242,11 @@ export function MessageBubble({
       <div className="group relative flex justify-center">
         <div className="flex max-w-[80%] flex-col items-center gap-1">
           <div className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[13px] text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
-            <div className="whitespace-pre-wrap leading-relaxed">{content}</div>
+            <MarkdownContent content={content} className="text-amber-900 dark:text-amber-100" />
           </div>
-          <span className="text-xs text-gray-400 dark:text-gray-500">{date.toLocaleTimeString()}</span>
+          <span className="text-xs text-gray-400 dark:text-gray-500">
+            {date.toLocaleTimeString()}
+          </span>
         </div>
       </div>
     )
@@ -252,13 +259,15 @@ export function MessageBubble({
         {/* 时间戳 */}
         <div className="flex items-center gap-2 px-1">
           <span className="text-xs font-medium text-gray-900 dark:text-gray-100">Assistant</span>
-          <span className="text-xs text-gray-400 dark:text-gray-500">{date.toLocaleTimeString()}</span>
+          <span className="text-xs text-gray-400 dark:text-gray-500">
+            {date.toLocaleTimeString()}
+          </span>
         </div>
 
         {/* 消息内容 - 无气泡背景 */}
         <div className="text-[13px] text-gray-900 dark:text-gray-100">
-          <div className="whitespace-pre-wrap leading-relaxed">
-            {content}
+          <div className="leading-relaxed">
+            <MarkdownContent content={content} className="text-gray-900 dark:text-gray-100" />
             {isStreaming && (
               <span className="ml-1 inline-block h-4 w-0.5 animate-pulse bg-gray-900 dark:bg-gray-100" />
             )}
@@ -312,7 +321,7 @@ export function ChatInput({
             className={cn(
               'flex-1 resize-none rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm',
               'placeholder:text-gray-400',
-              'focus:border-gray-400 focus:outline-none focus:ring-1 focus:ring-gray-400',
+              'focus:border-gray-400 focus:ring-1 focus:ring-gray-400 focus:outline-none',
               'disabled:cursor-not-allowed disabled:opacity-50',
               'transition-colors',
               'dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:placeholder:text-gray-500',

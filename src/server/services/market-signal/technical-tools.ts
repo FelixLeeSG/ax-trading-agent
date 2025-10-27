@@ -32,11 +32,7 @@ export const getKlineDataTool = createTool({
       .string()
       .describe('交易对符号，如 BTC、ETH、SOL')
       .transform(s => s.toUpperCase()),
-    days: z
-      .number()
-      .optional()
-      .default(7)
-      .describe('获取多少天的数据 (1/7/14/30)，默认 7 天'),
+    days: z.number().optional().default(7).describe('获取多少天的数据 (1/7/14/30)，默认 7 天'),
   }),
   execute: async ({ context }) => {
     try {
@@ -119,11 +115,7 @@ export const getTechnicalIndicatorsTool = createTool({
       .string()
       .describe('交易对符号，如 BTC、ETH、SOL')
       .transform(s => s.toUpperCase()),
-    days: z
-      .number()
-      .optional()
-      .default(30)
-      .describe('计算所需的历史数据天数，默认 30 天'),
+    days: z.number().optional().default(30).describe('计算所需的历史数据天数，默认 30 天'),
   }),
   execute: async ({ context }) => {
     try {
@@ -268,7 +260,8 @@ export const analyzeTechnicalsTool = createTool({
       const technicalService = new TechnicalAnalysisService()
       const analysis = technicalService.fullAnalysis(ohlcData)
 
-      const { currentPrice, priceChange24h, priceChangePercent24h, indicators, priceAction } = analysis
+      const { currentPrice, priceChange24h, priceChangePercent24h, indicators, priceAction } =
+        analysis
 
       // 格式化结果
       const result = {
@@ -276,13 +269,28 @@ export const analyzeTechnicalsTool = createTool({
         currentPrice: `$${currentPrice.toFixed(2)}`,
         change24h: `${priceChange24h > 0 ? '+' : ''}$${priceChange24h.toFixed(2)} (${priceChange24h > 0 ? '+' : ''}${priceChangePercent24h.toFixed(2)}%)`,
 
-        trend: priceAction.trend === 'bullish' ? '上升' : priceAction.trend === 'bearish' ? '下降' : '中性',
-        strength: priceAction.strength === 'strong' ? '强' : priceAction.strength === 'moderate' ? '中' : '弱',
+        trend:
+          priceAction.trend === 'bullish'
+            ? '上升'
+            : priceAction.trend === 'bearish'
+              ? '下降'
+              : '中性',
+        strength:
+          priceAction.strength === 'strong'
+            ? '强'
+            : priceAction.strength === 'moderate'
+              ? '中'
+              : '弱',
 
         support: priceAction.support ? `$${priceAction.support.toFixed(2)}` : 'N/A',
         resistance: priceAction.resistance ? `$${priceAction.resistance.toFixed(2)}` : 'N/A',
 
-        recommendation: priceAction.recommendation === 'buy' ? '买入' : priceAction.recommendation === 'sell' ? '卖出' : '持有',
+        recommendation:
+          priceAction.recommendation === 'buy'
+            ? '买入'
+            : priceAction.recommendation === 'sell'
+              ? '卖出'
+              : '持有',
         confidence: `${priceAction.confidence}%`,
 
         reasons: priceAction.reasons,

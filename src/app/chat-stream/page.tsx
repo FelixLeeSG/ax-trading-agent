@@ -210,14 +210,16 @@ function ChatStreamPageContent() {
 
 export default function ChatStreamPage() {
   return (
-    <Suspense fallback={
-      <div className="flex h-screen items-center justify-center bg-gray-50">
-        <div className="text-center">
-          <MessageSquare className="mx-auto mb-4 h-16 w-16 text-gray-400" />
-          <p className="text-gray-500">加载中...</p>
+    <Suspense
+      fallback={
+        <div className="flex h-screen items-center justify-center bg-gray-50">
+          <div className="text-center">
+            <MessageSquare className="mx-auto mb-4 h-16 w-16 text-gray-400" />
+            <p className="text-gray-500">加载中...</p>
+          </div>
         </div>
-      </div>
-    }>
+      }
+    >
       <ChatStreamPageContent />
     </Suspense>
   )
