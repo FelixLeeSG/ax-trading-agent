@@ -34,6 +34,9 @@ export default function PersistentAgentPage() {
   const [queueStatus, setQueueStatus] = useState<QueueStatus | null>(null)
   const [isInitialized, setIsInitialized] = useState(false)
   const [rightPanelTab, setRightPanelTab] = useState<'market' | 'trades'>('market')
+  const [loadedMessagesCount, setLoadedMessagesCount] = useState(0) // 已加载的消息数
+  const [isLoadingMore, setIsLoadingMore] = useState(false) // 是否正在加载更多
+  const [hasMoreMessages, setHasMoreMessages] = useState(true) // 是否还有更多消息
 
   // 自定义 hooks
   const { connectionStatus, handleConnectionChange } = useAgentConnection()
@@ -51,9 +54,9 @@ export default function PersistentAgentPage() {
   } = useAgentMessages()
   const { marketPrices, portfolio, isLoading: marketDataLoading } = useMarketData()
 
-  // tRPC queries
+  // tRPC queries - 增加初始加载量到50条
   const { data: snapshot } = trpc.persistentAgent.getSnapshot.useQuery(
-    { limit: 10 },
+    { limit: 50 }, // 从10条增加到50条
     { refetchOnWindowFocus: false }
   )
 
@@ -67,6 +70,48 @@ export default function PersistentAgentPage() {
       alert('发送消息失败，请重试')
     },
   })
+
+  // tRPC utils - 用于手动获取数据
+  const utils = trpc.useUtils()
+
+  // 加载更多历史消息的函数
+  const handleLoadMore = useCallback(async () => {
+    if (isLoadingMore || !hasMoreMessages) return
+
+    setIsLoadingMore(true)
+    try {
+      // 从当前已加载的数量开始，再加载30条
+      const result = await utils.client.persistentAgent.getSnapshot.query({
+        limit: 30,
+        offset: loadedMessagesCount,
+      })
+
+      if (result.messages.length > 0) {
+        // 将新消息转换格式并添加到列表前面
+        const convertedMessages = result.messages.map((msg: any) => ({
+          ...msg,
+          timestamp: new Date(msg.timestamp),
+          toolCalls: msg.toolCalls?.map((tc: any) => ({
+            ...tc,
+            timestamp: new Date(tc.timestamp),
+          })),
+        }))
+
+        // 添加到消息列表前面（因为是历史消息）
+        setMessages(prev => [...convertedMessages, ...prev])
+        setLoadedMessagesCount(prev => prev + result.messages.length)
+        setHasMoreMessages(result.hasMore ?? false)
+
+        console.log(`📜 加载了 ${result.messages.length} 条历史消息，还有更多: ${result.hasMore}`)
+      } else {
+        setHasMoreMessages(false)
+      }
+    } catch (error) {
+      console.error('❌ 加载历史消息失败:', error)
+    } finally {
+      setIsLoadingMore(false)
+    }
+  }, [isLoadingMore, hasMoreMessages, loadedMessagesCount, utils, setMessages])
 
   // 订阅 Agent 事件 - 使用 useCallback 避免每次渲染创建新的 handlers 对象
   const handleError = useCallback((error: { messageId: string; error: string }) => {
@@ -97,7 +142,11 @@ export default function PersistentAgentPage() {
         })),
       }))
       setMessages(convertedMessages)
+      setLoadedMessagesCount(snapshot.messages.length) // 记录已加载的消息数
+      setHasMoreMessages(snapshot.hasMore ?? false) // 是否还有更多消息
       setIsInitialized(true)
+
+      console.log(`📜 初始加载了 ${snapshot.messages.length} 条消息，总共 ${snapshot.totalCount} 条，还有更多: ${snapshot.hasMore}`)
     }
   }, [snapshot, isInitialized, setMessages])
 
@@ -175,6 +224,29 @@ export default function PersistentAgentPage() {
           />
         }
       >
+        {/* 加载更多按钮 */}
+        {hasMoreMessages && allMessages.length > 0 && (
+          <div className="flex justify-center py-4">
+            <button
+              onClick={handleLoadMore}
+              disabled={isLoadingMore}
+              className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm transition-all hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+            >
+              {isLoadingMore ? (
+                <span className="flex items-center gap-2">
+                  <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                  </svg>
+                  加载中...
+                </span>
+              ) : (
+                `加载更多历史消息 (已加载 ${loadedMessagesCount} 条)`
+              )}
+            </button>
+          </div>
+        )}
+
         {allMessages.map(message => (
           <VercelMessageBubble
             key={message.id}

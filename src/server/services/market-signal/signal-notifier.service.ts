@@ -32,12 +32,12 @@ export class SignalNotifier extends EventEmitter {
   constructor(config?: Partial<NotificationConfig>) {
     super()
     this.config = {
-      minStrength: 'medium',
-      minScore: 50,
+      minStrength: 'low', // 接受所有强度信号
+      minScore: 50, // 适中的评分阈值
       enablePush: true,
       summaryInterval: 120, // 默认2小时
       enableSummary: true,
-      cooldownMinutes: 60,
+      cooldownMinutes: 30, // 30 分钟冷却，每小时可推送2次
       ...config,
     }
   }

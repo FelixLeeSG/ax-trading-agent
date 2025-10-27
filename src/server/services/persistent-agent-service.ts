@@ -68,11 +68,11 @@ export class PersistentAgentService extends EventEmitter {
   private isHistoryLoaded = false // 🔥 新增：跟踪历史是否加载完成
   private historyLoadPromise: Promise<void> | null = null // 🔥 新增：加载Promise
 
-  // 自动调起相关（已禁用以降低费用）
+  // 自动调起相关
   private lastActivityTime: Date = new Date()
   private autoTriggerInterval?: NodeJS.Timeout
-  private readonly autoTriggerCheckInterval = 300000 // 每 5 分钟检查一次
-  private readonly inactivityThreshold = 1800000 // 30 分钟无活动则自动调起（大幅延长）
+  private readonly autoTriggerCheckInterval = 60000 // 每 1 分钟检查一次
+  private readonly inactivityThreshold = 60000 // 1 分钟无活动则自动调起
 
   private constructor(maxHistorySize = 20) {
     super()
@@ -130,9 +130,19 @@ export class PersistentAgentService extends EventEmitter {
             .join(' ')
         }
 
+        // 🔥 修复：根据 metadata 判断消息来源，正确设置 role
+        let messageRole: 'user' | 'assistant' | 'system' = msg.role
+        if (msg.role === 'user' && msg.content.metadata?.source) {
+          // 如果原本是 user 角色，但 metadata 中标记了来源为 system 或 trading-bot
+          const source = msg.content.metadata.source
+          if (source === 'system' || source === 'trading-bot') {
+            messageRole = 'system'
+          }
+        }
+
         return {
           id: msg.id,
-          role: msg.role,
+          role: messageRole,
           content: textContent,
           timestamp: new Date(msg.createdAt),
           toolCalls: msg.content.toolInvocations
@@ -188,6 +198,41 @@ export class PersistentAgentService extends EventEmitter {
   }
 
   /**
+   * 合并队列中的消息
+   * @param maxLength 合并后的最大内容长度
+   * @returns 合并后的消息数组
+   */
+  private mergePendingMessages(maxLength = 4000): QueuedMessage[] {
+    if (this.messageQueue.length === 0) {
+      return []
+    }
+
+    const messagesToMerge: QueuedMessage[] = []
+    let totalLength = 0
+
+    // 从队列中取出消息，直到达到长度限制
+    while (this.messageQueue.length > 0) {
+      const nextMessage = this.messageQueue[0]
+      const nextLength = nextMessage.content.length
+
+      // 如果这是第一条消息，或者加上它不会超过限制，就取出来
+      if (messagesToMerge.length === 0 || totalLength + nextLength <= maxLength) {
+        this.messageQueue.shift()
+        messagesToMerge.push(nextMessage)
+        totalLength += nextLength
+      } else {
+        // 超过限制，停止合并
+        break
+      }
+    }
+
+    console.log(
+      `📦 Merged ${messagesToMerge.length} messages (total length: ${totalLength} chars)`
+    )
+    return messagesToMerge
+  }
+
+  /**
    * 处理消息队列
    */
   private async processQueue() {
@@ -198,22 +243,283 @@ export class PersistentAgentService extends EventEmitter {
     this.isProcessing = true
 
     while (this.messageQueue.length > 0) {
-      const queuedMessage = this.messageQueue.shift()
-      if (!queuedMessage) break
+      // 合并多条消息
+      const messagesToProcess = this.mergePendingMessages()
+      if (messagesToProcess.length === 0) break
 
       try {
-        console.log(`🔄 Processing message: ${queuedMessage.id}`)
-        await this.processMessage(queuedMessage)
+        if (messagesToProcess.length === 1) {
+          // 单条消息，直接处理
+          console.log(`🔄 Processing single message: ${messagesToProcess[0].id}`)
+          await this.processMessage(messagesToProcess[0])
+        } else {
+          // 多条消息，合并处理
+          console.log(`🔄 Processing ${messagesToProcess.length} merged messages`)
+          await this.processMergedMessages(messagesToProcess)
+        }
       } catch (error) {
-        console.error(`❌ Error processing message ${queuedMessage.id}:`, error)
+        console.error(`❌ Error processing messages:`, error)
         this.emit('error', {
-          messageId: queuedMessage.id,
           error: error instanceof Error ? error.message : 'Unknown error',
         })
       }
     }
 
     this.isProcessing = false
+  }
+
+  /**
+   * 处理合并的多条消息
+   */
+  private async processMergedMessages(messages: QueuedMessage[]) {
+    if (!this.agent) {
+      throw new Error('Agent not initialized')
+    }
+
+    if (messages.length === 0) {
+      return
+    }
+
+    // 更新最后活动时间
+    this.lastActivityTime = new Date()
+
+    // 构建合并后的消息内容
+    const mergedContent = messages
+      .map((msg, index) => {
+        const timestamp = msg.timestamp.toLocaleTimeString('zh-CN')
+        const sourceLabel =
+          msg.source === 'user' ? '用户' : msg.source === 'trading-bot' ? '交易机器人' : '系统'
+        return `【消息 ${index + 1}】来自 ${sourceLabel} (${timestamp})\n${msg.content}`
+      })
+      .join('\n\n---\n\n')
+
+    const mergedMessage: QueuedMessage = {
+      id: uuidv4(),
+      content: `以下是 ${messages.length} 条累积的消息，请综合处理：\n\n${mergedContent}`,
+      source: 'system',
+      metadata: {
+        merged: true,
+        originalMessageIds: messages.map(m => m.id),
+        originalSources: messages.map(m => m.source),
+        messageCount: messages.length,
+      },
+      timestamp: new Date(),
+    }
+
+    // 添加所有原始消息到历史
+    for (const msg of messages) {
+      const userMessage: AgentMessage = {
+        id: msg.id,
+        role: msg.source === 'user' ? 'user' : 'system',
+        content: msg.content,
+        timestamp: msg.timestamp,
+        metadata: {
+          source: msg.source,
+          mergedInto: mergedMessage.id,
+          ...msg.metadata,
+        },
+      }
+      this.addToHistory(userMessage)
+      this.emit('message', userMessage)
+    }
+
+    console.log(
+      `🔄 Processing merged message (${messages.length} original messages): ${mergedMessage.id}`
+    )
+
+    // 生成 assistant message ID
+    const assistantMessageId = uuidv4()
+
+    // 发送开始处理事件
+    this.emit('processing-start', {
+      messageId: assistantMessageId,
+      userMessageId: mergedMessage.id,
+      timestamp: new Date(),
+      merged: true,
+      messageCount: messages.length,
+    })
+
+    // 调用 Agent，使用流式响应
+    const startTime = Date.now()
+    const toolCalls: ToolCall[] = []
+    let stepCount = 0
+
+    try {
+      const stream = await this.agent.stream(mergedMessage.content, {
+        memory: {
+          thread: this.sessionId,
+          resource: 'shared-agent',
+        },
+        maxSteps: 5,
+        onStepFinish: (step: any) => {
+          stepCount++
+          this.emit('step-progress', {
+            messageId: assistantMessageId,
+            stepNumber: stepCount,
+            stepType: step.toolCalls && step.toolCalls.length > 0 ? 'tool-call' : 'reasoning',
+            timestamp: new Date(),
+          })
+
+          // 捕获工具调用
+          if (step.toolCalls && step.toolCalls.length > 0) {
+            for (const toolCallItem of step.toolCalls as any[]) {
+              const toolCallId = uuidv4()
+              const toolName =
+                toolCallItem.toolName ||
+                toolCallItem.name ||
+                toolCallItem.tool ||
+                toolCallItem.type ||
+                'unknown'
+
+              const input = (toolCallItem.args || toolCallItem.arguments || {}) as Record<
+                string,
+                unknown
+              >
+              const output = (toolCallItem.result || toolCallItem.output || undefined) as
+                | Record<string, unknown>
+                | undefined
+
+              let error: string | undefined
+              if (output && typeof output === 'object') {
+                if ('success' in output && output.success === false) {
+                  error = (output as { error?: string }).error || 'Tool execution failed'
+                }
+              }
+
+              const metadata = this.extractToolMetadata(toolName, input, output, error)
+
+              const call: ToolCall = {
+                id: toolCallId,
+                toolId: toolName,
+                input,
+                output,
+                error,
+                duration:
+                  step.finishTime && step.startTime ? step.finishTime - step.startTime : undefined,
+                timestamp: new Date(),
+                metadata,
+              }
+
+              toolCalls.push(call)
+
+              this.emit('tool-call', {
+                messageId: assistantMessageId,
+                toolCall: call,
+              })
+              console.log(`🔧 Tool called: ${call.toolId}`, {
+                assistantMessageId,
+                input: call.input,
+                output: call.output,
+                error: call.error,
+                duration: call.duration,
+                metadata: call.metadata,
+              })
+            }
+          }
+        },
+      })
+
+      let fullText = ''
+
+      // 流式发送响应
+      for await (const chunk of stream.textStream) {
+        fullText += chunk
+        this.emit('chunk', {
+          messageId: assistantMessageId,
+          chunk,
+          timestamp: new Date(),
+        })
+      }
+
+      const duration = Date.now() - startTime
+
+      // 构建增强的 metadata
+      const successCount = toolCalls.filter(tc => !tc.error).length
+      const failureCount = toolCalls.filter(tc => tc.error).length
+      const strategyIds = new Set(
+        toolCalls.map(tc => tc.metadata?.strategyId).filter((id): id is string => !!id)
+      )
+      const symbols = new Set(
+        toolCalls.map(tc => tc.metadata?.symbol).filter((s): s is string => !!s)
+      )
+
+      const summaries = toolCalls.map(tc => tc.metadata?.summary).filter(Boolean)
+
+      const assistantMessage: AgentMessage = {
+        id: assistantMessageId,
+        role: 'assistant',
+        content: fullText,
+        timestamp: new Date(),
+        toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
+        metadata: {
+          duration,
+          toolCallCount: toolCalls.length,
+          successCount,
+          failureCount,
+          strategyIds: Array.from(strategyIds),
+          symbols: Array.from(symbols),
+          summaries,
+          merged: true,
+          originalMessageCount: messages.length,
+          originalMessageIds: messages.map(m => m.id),
+          hasError: failureCount > 0,
+        },
+      }
+      this.addToHistory(assistantMessage)
+      this.emit('message', assistantMessage)
+      this.emit('complete', {
+        messageId: assistantMessageId,
+        response: assistantMessage,
+      })
+
+      console.log(
+        `✅ Merged messages processed: ${mergedMessage.id} (${duration}ms, ${toolCalls.length} tool calls, ${successCount} success, ${failureCount} failed)`
+      )
+
+      // 增加消息计数
+      this.messagesSinceLastSummary += messages.length + 1 // 原始消息 + assistant
+    } catch (error) {
+      console.error(`❌ Agent error:`, error)
+
+      let errorMessage = '处理消息时发生错误'
+
+      if (error instanceof Error) {
+        if (error.message.includes('Key limit exceeded') || error.message.includes('quota')) {
+          errorMessage = '⚠️ API 额度已用尽，请检查 OpenRouter API key 配置或充值额度'
+        } else if (error.message.includes('API')) {
+          errorMessage = `API 调用失败: ${error.message}`
+        } else {
+          errorMessage = error.message
+        }
+      }
+
+      const errorMessageObj: AgentMessage = {
+        id: assistantMessageId,
+        role: 'assistant',
+        content: `❌ **错误**: ${errorMessage}\n\n请检查服务配置或联系管理员。`,
+        timestamp: new Date(),
+        metadata: {
+          error: true,
+          errorType: error instanceof Error ? error.constructor.name : 'UnknownError',
+          errorMessage,
+          merged: true,
+          originalMessageCount: messages.length,
+        },
+      }
+
+      this.addToHistory(errorMessageObj)
+      this.emit('message', errorMessageObj)
+      this.emit('error', {
+        messageId: assistantMessageId,
+        error: errorMessage,
+      })
+      this.emit('complete', {
+        messageId: assistantMessageId,
+        response: errorMessageObj,
+      })
+
+      console.log('❌ Error handled and sent to frontend')
+    }
   }
 
   /**
@@ -568,14 +874,37 @@ export class PersistentAgentService extends EventEmitter {
   }
 
   /**
-   * 获取最近的消息历史
+   * 获取最近的消息历史（支持分页）
+   * @param limit 返回的消息数量
+   * @param offset 从倒数第几条开始（0 表示最新的消息）
+   * @returns 消息数组，按时间顺序排列
+   *
+   * 示例：
+   * - offset=0, limit=50: 返回最后50条消息
+   * - offset=50, limit=50: 返回倒数第50-100条消息
    */
-  public async getRecentMessages(limit = 10): Promise<AgentMessage[]> {
+  public async getRecentMessages(limit = 10, offset = 0): Promise<AgentMessage[]> {
     // 等待历史加载完成
     if (this.historyLoadPromise && !this.isHistoryLoaded) {
       await this.historyLoadPromise
     }
-    return this.messageHistory.slice(-limit)
+
+    // 计算切片的起始和结束位置
+    const start = -(offset + limit)
+    const end = offset === 0 ? undefined : -offset
+
+    return this.messageHistory.slice(start, end)
+  }
+
+  /**
+   * 获取消息总数
+   */
+  public async getTotalMessageCount(): Promise<number> {
+    // 等待历史加载完成
+    if (this.historyLoadPromise && !this.isHistoryLoaded) {
+      await this.historyLoadPromise
+    }
+    return this.messageHistory.length
   }
 
   /**
@@ -793,10 +1122,20 @@ ${recentMessages.map(msg => `[${msg.role}]:${msg.content.substring(0, 100)}`).jo
       // 获取最新市场摘要
       const marketSummary = await this.getLatestMarketSummary()
 
+      // 获取市场信号摘要
+      const signalsSummary = await this.getMarketSignalsSummary()
+
       // 构建自动调起消息
       const message = `【自动市场更新】
 
 ${marketSummary}
+
+${signalsSummary}
+
+💡 建议操作：
+1. 如果有高强度信号，使用 analyze_technicals 进行技术分析
+2. 检查当前仓位风险，使用 get_portfolio_summary
+3. 评估是否有合适的交易机会
 
 请根据当前市场情况，评估是否需要调整现有策略或开启新的交易机会。`
 
@@ -833,7 +1172,7 @@ ${marketSummary}
       const marketDataResults = await Promise.all(marketDataPromises)
 
       // 构建市场摘要
-      const lines: string[] = ['当前市场行情：']
+      const lines: string[] = ['📊 当前市场行情：']
 
       marketDataResults.forEach((data, index) => {
         if (data && !Array.isArray(data)) {
@@ -847,10 +1186,11 @@ ${marketSummary}
       const positions = await tradingBot.getRealPositions()
       if (positions.totalPositions > 0) {
         lines.push('')
-        lines.push('当前持仓：')
+        lines.push('💼 当前持仓：')
         positions.positions.forEach(pos => {
+          const pnlEmoji = pos.unrealizedPnl > 0 ? '📈' : '📉'
           lines.push(
-            `- ${pos.symbol} ${pos.side === 'long' ? '做多' : '做空'}: ` +
+            `${pnlEmoji} ${pos.symbol} ${pos.side === 'long' ? '做多' : '做空'}: ` +
               `${pos.size} (${pos.leverage}x), ` +
               `入场价: $${pos.entryPrice.toFixed(2)}, ` +
               `未实现盈亏: $${pos.unrealizedPnl.toFixed(2)}`
@@ -858,13 +1198,71 @@ ${marketSummary}
         })
       } else {
         lines.push('')
-        lines.push('当前无持仓')
+        lines.push('💼 当前无持仓')
       }
 
       return lines.join('\n')
     } catch (error) {
       console.error('❌ Failed to get market summary:', error)
       return '市场数据获取失败，请检查交易服务状态。'
+    }
+  }
+
+  /**
+   * 获取市场信号摘要
+   */
+  private async getMarketSignalsSummary(): Promise<string> {
+    try {
+      // 动态导入信号检测器以避免循环依赖
+      const { SignalDetectorService } = await import('./market-signal/signal-detector.service')
+
+      const detector = new SignalDetectorService(
+        {
+          priceBreakoutThreshold: 5,
+          priceBreakout1hThreshold: 2,
+          fearThreshold: 25,
+          greedThreshold: 75,
+          btcDominanceHigh: 60,
+          btcDominanceLow: 50,
+          signalCooldown: 60,
+        },
+        process.env.COINGECKO_API_KEY
+      )
+
+      // 扫描市场
+      const { signals } = await detector.scanMarket(['bitcoin', 'ethereum', 'solana'])
+
+      if (signals.length === 0) {
+        return '\n🔔 市场信号：\n当前无重要信号'
+      }
+
+      // 按强度分类
+      const highSignals = signals.filter(s => s.strength === 'high')
+      const mediumSignals = signals.filter(s => s.strength === 'medium')
+      const lowSignals = signals.filter(s => s.strength === 'low')
+
+      const lines: string[] = ['\n🔔 市场信号：']
+
+      if (highSignals.length > 0) {
+        lines.push(`\n🔥 高强度信号 (${highSignals.length}个)：`)
+        highSignals.slice(0, 3).forEach(signal => {
+          const actionEmoji = signal.action === 'buy' ? '🟢' : signal.action === 'sell' ? '🔴' : '⚪️'
+          lines.push(`${actionEmoji} ${signal.symbol} - ${signal.reason}`)
+        })
+      }
+
+      if (mediumSignals.length > 0) {
+        lines.push(`\n⚡️ 中等强度信号 (${mediumSignals.length}个)`)
+      }
+
+      if (lowSignals.length > 0) {
+        lines.push(`\n💡 低强度信号 (${lowSignals.length}个)`)
+      }
+
+      return lines.join('\n')
+    } catch (error) {
+      console.error('❌ Failed to get market signals:', error)
+      return '\n🔔 市场信号：\n信号检测失败'
     }
   }
 

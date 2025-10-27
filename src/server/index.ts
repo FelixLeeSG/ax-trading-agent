@@ -4,6 +4,9 @@ import { tradingBotIntegration } from './services/trading-bot-integration'
 import { getScheduler } from './services/market-signal/scheduler.service'
 import { marketSignalAgentIntegration } from './services/market-signal/agent-integration'
 import { initWorkingMemoryTable } from './mastra/utils/working-memory-simple'
+import { RealtimeMonitorService } from './services/realtime-monitor.service'
+import { PositionAgentIntegration, getPositionAlertConfigFromEnv } from './services/position-agent-integration'
+import { InfoClient, HttpTransport } from '@nktkas/hyperliquid'
 
 export async function server() {
   // Initialize database
@@ -50,5 +53,52 @@ export async function server() {
     console.log('✅ Market signal scheduler started')
   } catch (error) {
     console.error('❌ Failed to start market signal scheduler:', error)
+  }
+
+  // Initialize realtime position monitoring
+  try {
+    const walletAddress = process.env.HYPERLIQUID_WALLET_ADDRESS
+    const isTestnet = process.env.HYPERLIQUID_TESTNET === 'true'
+
+    if (!walletAddress) {
+      console.log('⚠️  HYPERLIQUID_WALLET_ADDRESS not set, skipping realtime monitoring')
+    } else {
+      // 创建 Hyperliquid InfoClient
+      const transport = new HttpTransport({ isTestnet })
+      const infoClient = new InfoClient({ transport })
+
+      // 创建实时监控服务
+      const realtimeMonitor = new RealtimeMonitorService(
+        {
+          walletAddress,
+          isTestnet,
+          pollInterval: 5000, // 每 5 秒轮询一次
+        },
+        infoClient
+      )
+
+      // 创建 Agent 集成
+      const positionIntegration = PositionAgentIntegration.getInstance(
+        realtimeMonitor,
+        getPositionAlertConfigFromEnv()
+      )
+
+      // 初始化集成
+      positionIntegration.initialize()
+
+      // 启动实时监控
+      await realtimeMonitor.start()
+
+      console.log('✅ Realtime position monitoring started')
+      console.log('✅ Position agent integration initialized')
+
+      // 定期清理过期警告（每小时）
+      setInterval(() => {
+        positionIntegration.cleanupOldAlerts()
+      }, 60 * 60 * 1000)
+    }
+  } catch (error) {
+    console.error('❌ Failed to start realtime monitoring:', error)
+    console.error('   Continuing without realtime monitoring...')
   }
 }

@@ -1,6 +1,8 @@
 import { v4 as uuidv4 } from 'uuid'
 import { CoinGeckoProvider, type CoinMarketData, type GlobalMarketData } from './coingecko.provider'
 import { FearGreedProvider, type FearGreedData } from './fear-greed.provider'
+import { HyperliquidSignalProvider } from './hyperliquid-signal.provider'
+import { InfoClient, HttpTransport } from '@nktkas/hyperliquid'
 import type { MarketSignal, SignalDetectionConfig, MarketSnapshot } from './types'
 
 /**
@@ -10,6 +12,7 @@ import type { MarketSignal, SignalDetectionConfig, MarketSnapshot } from './type
 export class SignalDetectorService {
   private coinGecko: CoinGeckoProvider
   private fearGreed: FearGreedProvider
+  private hyperliquid: HyperliquidSignalProvider | null = null
   private config: SignalDetectionConfig
   private recentSignals: Map<string, Date> = new Map() // 信号去重
 
@@ -25,6 +28,18 @@ export class SignalDetectorService {
       btcDominanceLow: 50,
       signalCooldown: 60,
       ...config,
+    }
+
+    // 初始化 Hyperliquid 信号提供器
+    try {
+      const transport = new HttpTransport({
+        isTestnet: process.env.HYPERLIQUID_TESTNET === 'true',
+      })
+      const info = new InfoClient({ transport })
+      this.hyperliquid = new HyperliquidSignalProvider(info)
+      console.log('[SignalDetector] Hyperliquid signal provider initialized')
+    } catch (error) {
+      console.error('[SignalDetector] Failed to initialize Hyperliquid provider:', error)
     }
   }
 
@@ -78,7 +93,25 @@ export class SignalDetectorService {
         signals.push(structureSignal)
       }
 
-      console.log(`[SignalDetector] Detected ${signals.length} signals`)
+      // 从 Hyperliquid 获取实时信号（如果可用）
+      if (this.hyperliquid) {
+        try {
+          const hlSymbols = symbols.map(s => this.mapCoinGeckoToHL(s))
+          const hlSignals = await this.hyperliquid.scanMarket(hlSymbols)
+
+          for (const signal of hlSignals) {
+            if (this.shouldEmitSignal(signal)) {
+              signals.push(signal)
+            }
+          }
+
+          console.log(`[SignalDetector] Added ${hlSignals.length} Hyperliquid signals`)
+        } catch (error) {
+          console.error('[SignalDetector] Hyperliquid scan failed:', error)
+        }
+      }
+
+      console.log(`[SignalDetector] Detected ${signals.length} total signals`)
       return { signals, snapshots }
     } catch (error) {
       console.error('[SignalDetector] Market scan failed:', error)
@@ -285,5 +318,22 @@ export class SignalDetectorService {
         this.recentSignals.delete(key)
       }
     }
+
+    // 清理 Hyperliquid 历史数据
+    if (this.hyperliquid) {
+      this.hyperliquid.clearHistory()
+    }
+  }
+
+  /**
+   * 映射 CoinGecko ID 到 Hyperliquid 符号
+   */
+  private mapCoinGeckoToHL(coinGeckoId: string): string {
+    const mapping: Record<string, string> = {
+      'bitcoin': 'BTC',
+      'ethereum': 'ETH',
+      'solana': 'SOL',
+    }
+    return mapping[coinGeckoId] || coinGeckoId.toUpperCase()
   }
 }

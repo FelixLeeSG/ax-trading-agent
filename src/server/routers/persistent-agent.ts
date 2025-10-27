@@ -16,18 +16,23 @@ import type { AgentMessage, ToolCall } from '../services/persistent-agent-servic
 export const persistentAgentRouter = router({
   /**
    * 获取消息历史快照
+   * 支持分页加载：offset 表示从倒数第几条开始，limit 表示返回多少条
    */
   getSnapshot: publicProcedure
     .input(
       z.object({
-        limit: z.number().min(1).max(50).optional().default(10),
+        limit: z.number().min(1).max(100).optional().default(50), // 增加初始加载量和最大限制
+        offset: z.number().min(0).optional().default(0), // 新增：偏移量（从倒数第几条开始）
       })
     )
     .query(async ({ input }) => {
-      const messages = await persistentAgent.getRecentMessages(input.limit)
+      const messages = await persistentAgent.getRecentMessages(input.limit, input.offset)
+      const totalMessages = await persistentAgent.getTotalMessageCount()
       return {
         messages,
         count: messages.length,
+        totalCount: totalMessages, // 总消息数
+        hasMore: input.offset + input.limit < totalMessages, // 是否还有更多消息
         timestamp: new Date(),
       }
     }),
