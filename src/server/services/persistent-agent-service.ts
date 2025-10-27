@@ -57,6 +57,7 @@ export class PersistentAgentService extends EventEmitter {
     super()
     this.maxHistorySize = maxHistorySize
     this.initializeAgent()
+    this.loadHistoryFromStorage()
   }
 
   public static getInstance(maxHistorySize = 50): PersistentAgentService {
@@ -76,6 +77,68 @@ export class PersistentAgentService extends EventEmitter {
       throw new Error('Trading agent not found')
     }
     console.log('✅ Persistent agent initialized')
+  }
+
+  /**
+   * 从 Mastra Storage 加载历史消息（异步，不阻塞构造函数）
+   */
+  private loadHistoryFromStorage() {
+    // 异步加载，不阻塞构造函数
+    ;(async () => {
+      try {
+        const storage = mastra.getStorage()
+        if (!storage) {
+          console.warn('⚠️ No storage available, starting with empty history')
+          return
+        }
+
+        // 从 Mastra storage 获取消息历史
+        const messages = await storage.getMessages({
+          threadId: this.sessionId,
+          resourceId: 'shared-agent',
+          format: 'v2',
+        })
+
+        // 转换为 AgentMessage 格式
+        this.messageHistory = messages.map(msg => {
+          // 提取文本内容
+          let textContent = ''
+          if (msg.content.content) {
+            textContent = msg.content.content
+          } else if (msg.content.parts && msg.content.parts.length > 0) {
+            // 从 parts 中提取文本
+            textContent = msg.content.parts
+              .filter((part: any) => part.type === 'text')
+              .map((part: any) => part.text)
+              .join(' ')
+          }
+
+          return {
+            id: msg.id,
+            role: msg.role,
+            content: textContent,
+            timestamp: new Date(msg.createdAt),
+            toolCalls: msg.content.toolInvocations
+              ? msg.content.toolInvocations.map((inv: any) => ({
+                  id: inv.toolCallId || uuidv4(),
+                  toolId: inv.toolName,
+                  input: inv.args || {},
+                  output: inv.result,
+                  error: undefined,
+                  duration: undefined,
+                  timestamp: new Date(msg.createdAt),
+                }))
+              : undefined,
+            metadata: msg.content.metadata,
+          }
+        })
+
+        console.log(`✅ Loaded ${this.messageHistory.length} messages from Mastra storage`)
+      } catch (error) {
+        console.error('❌ Failed to load message history from storage:', error)
+        this.messageHistory = []
+      }
+    })()
   }
 
   /**

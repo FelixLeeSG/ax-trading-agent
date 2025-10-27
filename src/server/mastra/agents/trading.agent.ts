@@ -1,5 +1,6 @@
 import { Agent } from '@mastra/core/agent'
 import { Memory } from '@mastra/memory'
+import { LibSQLStore } from '@mastra/libsql'
 import { createTool } from '@mastra/core/tools'
 import { z } from 'zod'
 import TradingBot from '../../services/trading-bot'
@@ -284,6 +285,15 @@ const getMarketDataTool = createTool({
   },
 })
 
+// 配置持久化存储，使用与 Mastra 实例相同的数据库
+const dbUrl = process.env.TURSO_CONNECTION_URL || 'file:local.db'
+const dbToken = process.env.TURSO_AUTH_TOKEN
+
+const storage = new LibSQLStore({
+  url: dbUrl,
+  ...(dbToken && { authToken: dbToken }),
+})
+
 export const tradingAgent = new Agent({
   name: 'trading-agent',
   instructions: `You are an intelligent trading agent designed to manage cryptocurrency trading strategies on Hyperliquid.
@@ -319,6 +329,7 @@ Portfolio Management:
   ],
   model: process.env.OPENROUTER_MODEL || 'google/gemini-2.5-flash-lite',
   memory: new Memory({
+    storage, // 配置持久化存储
     options: {
       lastMessages: 20, // 记住最后 20 条消息
     },
