@@ -207,10 +207,13 @@ export class TradingBot extends EventEmitter {
     this.strategies.set(strategy.id, strategy)
     this.orders.set(strategy.id, [])
 
-    this.executeOpenLong(strategy.id).catch(err => {
+    try {
+      await this.executeOpenLong(strategy.id)
+    } catch (err) {
       console.error(`Strategy ${strategy.id} failed:`, err)
       strategy.status = 'failed'
-    })
+      throw err
+    }
 
     return this.toResponse(strategy)
   }
@@ -247,10 +250,13 @@ export class TradingBot extends EventEmitter {
     this.strategies.set(strategy.id, strategy)
     this.orders.set(strategy.id, [])
 
-    this.executeOpenShort(strategy.id).catch(err => {
+    try {
+      await this.executeOpenShort(strategy.id)
+    } catch (err) {
       console.error(`Strategy ${strategy.id} failed:`, err)
       strategy.status = 'failed'
-    })
+      throw err
+    }
 
     return this.toResponse(strategy)
   }
@@ -493,6 +499,16 @@ export class TradingBot extends EventEmitter {
     })
 
     const orderStatus = orderResult.response?.data?.statuses?.[0]
+
+    // Check if order failed immediately
+    if (!orderStatus || ('error' in orderStatus)) {
+      const errorMsg = orderStatus && 'error' in orderStatus
+        ? (orderStatus as any).error
+        : 'No order status returned'
+      strategy.status = 'failed'
+      throw new Error(`Order failed: ${typeof errorMsg === 'string' ? errorMsg : JSON.stringify(errorMsg)}`)
+    }
+
     const orderId = orderStatus
       ? 'resting' in orderStatus
         ? orderStatus.resting.oid.toString()
@@ -522,6 +538,11 @@ export class TradingBot extends EventEmitter {
 
     const clearinghouse = await this.info.clearinghouseState({ user: this.walletAddress })
     const pos = clearinghouse.assetPositions.find(p => p.position.coin === strategy.symbol)
+
+    if (!pos) {
+      strategy.status = 'failed'
+      throw new Error(`Position not found after order execution. Order may have failed or not filled.`)
+    }
 
     if (pos) {
       strategy.quantity = Math.abs(parseFloat(pos.position.szi))
@@ -664,6 +685,16 @@ export class TradingBot extends EventEmitter {
     })
 
     const orderStatus = orderResult.response?.data?.statuses?.[0]
+
+    // Check if order failed immediately
+    if (!orderStatus || ('error' in orderStatus)) {
+      const errorMsg = orderStatus && 'error' in orderStatus
+        ? (orderStatus as any).error
+        : 'No order status returned'
+      strategy.status = 'failed'
+      throw new Error(`Order failed: ${typeof errorMsg === 'string' ? errorMsg : JSON.stringify(errorMsg)}`)
+    }
+
     const orderId = orderStatus
       ? 'resting' in orderStatus
         ? orderStatus.resting.oid.toString()
@@ -691,6 +722,11 @@ export class TradingBot extends EventEmitter {
 
     const clearinghouse = await this.info.clearinghouseState({ user: this.walletAddress })
     const pos = clearinghouse.assetPositions.find(p => p.position.coin === strategy.symbol)
+
+    if (!pos) {
+      strategy.status = 'failed'
+      throw new Error(`Position not found after order execution. Order may have failed or not filled.`)
+    }
 
     if (pos) {
       strategy.quantity = Math.abs(parseFloat(pos.position.szi))
